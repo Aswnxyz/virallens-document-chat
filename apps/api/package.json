@@ -1,0 +1,10 @@
+{
+  "name": "@virallens/api",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "express": "5.3.0",
+    "@virallens/server": "workspace:*",
+    "@virallens/shared": "workspace:*"
+  }
+}

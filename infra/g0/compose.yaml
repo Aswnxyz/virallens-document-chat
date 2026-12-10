@@ -1,0 +1,62 @@
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_DB: virallens_g0
+      POSTGRES_USER: g0_migrator
+      POSTGRES_PASSWORD: ${VIRALLENS_G0_MIGRATOR_PASSWORD:?Run scripts/g0-infrastructure.ps1}
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=30"]
+    shm_size: 128m
+    mem_limit: 768m
+    volumes:
+      - g0-data:/var/lib/postgresql/data
+    networks: [g0]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      start_period: 10s
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: virallens-g0-checks:node24
+    build:
+      context: ../..
+      dockerfile: infra/g0/Dockerfile
+    command: ["node", "packages/server/src/g0-database.ts", "bootstrap"]
+    environment:
+      VIRALLENS_G0_MIGRATOR_PASSWORD: ${VIRALLENS_G0_MIGRATOR_PASSWORD:?Run scripts/g0-infrastructure.ps1}
+      VIRALLENS_G0_API_PASSWORD: ${VIRALLENS_G0_API_PASSWORD:?Run scripts/g0-infrastructure.ps1}
+      VIRALLENS_G0_WORKER_PASSWORD: ${VIRALLENS_G0_WORKER_PASSWORD:?Run scripts/g0-infrastructure.ps1}
+    mem_limit: 256m
+    networks: [g0]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  verifier:
+    image: virallens-g0-checks:node24
+    profiles: [checks]
+    command: ["node", "packages/server/src/g0-database.ts", "verify"]
+    environment:
+      VIRALLENS_G0_API_PASSWORD: ${VIRALLENS_G0_API_PASSWORD:?Run scripts/g0-infrastructure.ps1}
+      VIRALLENS_G0_WORKER_PASSWORD: ${VIRALLENS_G0_WORKER_PASSWORD:?Run scripts/g0-infrastructure.ps1}
+    mem_limit: 896m
+    networks: [g0]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  media:
+    image: virallens-g0-checks:node24
+    profiles: [checks]
+    command: ["sh", "-ec", "node --test --test-concurrency=1 tests/g0/pdf.test.ts tests/g0/embedding.test.ts; printf 'media_cgroup_peak_bytes='; cat /sys/fs/cgroup/memory.peak"]
+    network_mode: none
+    mem_limit: 1280m
+
+networks:
+  g0:
+    internal: true
+
+volumes:
+  g0-data:

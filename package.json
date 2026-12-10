@@ -1,0 +1,17 @@
+{
+  "name": "virallens",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": "^24.0.0 || ^26.0.0",
+    "pnpm": "12.21.0"
+  },
+  "scripts": {
+    "g0:host": "node scripts/g0-host.ts",
+    "g0:check": "node --test tests/g0/preflight.test.ts",
+    "g0:pdf": "pnpm --filter @virallens/worker run g0:pdf",
+    "g0:model": "pnpm --filter @virallens/server run g0:model",
+    "g0:embedding": "pnpm --filter @virallens/server run g0:embedding"
+  }
+}

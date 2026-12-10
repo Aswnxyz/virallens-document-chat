@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# The Windows CPU smoke passed with bundled ONNX binaries.
+allowBuilds:
+  onnxruntime-node: false
+  protobufjs: false

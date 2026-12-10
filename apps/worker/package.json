@@ -1,0 +1,13 @@
+{
+  "name": "@virallens/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "g0:pdf": "node --test ../../tests/g0/pdf.test.ts"
+  },
+  "dependencies": {
+    "@virallens/server": "workspace:*",
+    "@virallens/shared": "workspace:*",
+    "pdfjs-dist": "6.5.438"
+  }
+}
