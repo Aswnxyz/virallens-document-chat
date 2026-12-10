@@ -1,0 +1,16 @@
+:8080 {
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    X-Frame-Options DENY
+    # Set each policy after the upstream headers have been copied.
+    defer
+  }
+  @api path /api/* /health/*
+  handle @api {
+    reverse_proxy api:4000
+  }
+  handle {
+    reverse_proxy web:3000
+  }
+}

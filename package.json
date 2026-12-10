@@ -12,6 +12,8 @@
     "g0:check": "node --test tests/g0/preflight.test.ts",
     "g0:pdf": "pnpm --filter @virallens/worker run g0:pdf",
     "g0:model": "pnpm --filter @virallens/server run g0:model",
-    "g0:embedding": "pnpm --filter @virallens/server run g0:embedding"
+    "g0:embedding": "pnpm --filter @virallens/server run g0:embedding",
+    "g1:test": "node --test --test-isolation=none tests/g1/g1.test.ts",
+    "g1:typecheck": "node apps/web/node_modules/typescript/bin/tsc -p tsconfig.g1.json && node apps/web/node_modules/typescript/bin/tsc -p apps/web/tsconfig.json"
   }
 }

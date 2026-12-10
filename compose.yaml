@@ -1,0 +1,102 @@
+x-backend: &backend
+  image: virallens-g1-backend:node24
+  build:
+    context: .
+    dockerfile: infra/g1/Dockerfile
+    target: backend
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-virallens}
+      POSTGRES_USER: ${POSTGRES_USER:-lens_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database bootstrap password}
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=30"]
+    shm_size: 128m
+    mem_limit: 768m
+    volumes: [data:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *backend
+    command: ["node", "packages/server/src/migrate.ts"]
+    environment:
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set the migration URL}
+      API_DATABASE_URL: ${API_DATABASE_URL:?Set the API database URL}
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:?Set the worker database URL}
+    networks: [private]
+    mem_limit: 256m
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *backend
+    command: ["node", "apps/api/src/main.ts"]
+    environment:
+      API_DATABASE_URL: ${API_DATABASE_URL:?Set the API database URL}
+      APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      GROQ_FREE_TIER_CONFIRMED: ${GROQ_FREE_TIER_CONFIRMED:-false}
+      EMBEDDING_MODEL_DIR: /workspace/.models
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 896m
+    networks: [private, edge]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    <<: *backend
+    command: ["node", "apps/worker/src/main.ts"]
+    environment:
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:?Set the worker database URL}
+      EMBEDDING_MODEL_DIR: /workspace/.models
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1280m
+    stop_grace_period: 3m
+    networks: [private]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  web:
+    build:
+      context: .
+      dockerfile: infra/g1/Dockerfile
+      target: web
+    networks: [private]
+    mem_limit: 512m
+  proxy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    volumes:
+      - ./infra/g1/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [private, edge]
+    mem_limit: 96m
+    depends_on: [api, web]
+  smoke:
+    <<: *backend
+    profiles: [checks]
+    command: ["node", "tests/g1/smoke.ts"]
+    environment:
+      SMOKE_URL: http://proxy:8080
+      APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:8080}
+      EXPECTED_PROVIDER: ${LLM_PROVIDER:-groq}
+    networks: [private]
+    depends_on: [proxy, worker]
+
+networks:
+  private:
+    internal: true
+  edge: {}
+volumes:
+  data:

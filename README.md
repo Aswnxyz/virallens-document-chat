@@ -1,8 +1,67 @@
 # ViralLens
 
-ViralLens is a private document intelligence workspace. This checkout contains the G0 workspace and runtime checks. See the [approved architecture](docs/architecture.md) and [project instructions](AGENTS.md).
+ViralLens is a private document intelligence workspace. The G1 slice covers registration, private PDF upload, background indexing, document-scoped chat and the original cited page. See the [approved architecture](docs/architecture.md) and [project instructions](AGENTS.md).
 
 **G0 is approved and complete.** The initial transcript proves the image build. The owner reported the database, queue and four Linux media passes from the earlier run. The targeted follow-up transcript independently proves volume persistence and resource sampling. Codex cannot access the Docker daemon in this workspace.
+
+## Run G1
+
+Use Node 24 and pnpm 12.21.0. Run `pnpm install --frozen-lockfile` and `pnpm run g0:model` to prepare the pinned assets in `.models/`. If `.env` is missing, copy `.env.example` to `.env`. Replace the database password placeholders in the ignored `.env` file with distinct local passwords. Match the migration URL password to `POSTGRES_PASSWORD` and percent-encode URL password characters as needed. Keep those settings for subsequent launches of the same database volume.
+
+Set `LLM_PROVIDER=mock` for local, extractive demo answers. Set `LLM_PROVIDER=groq` for live inference. An operator must verify the Groq Free plan, model access and limits before setting `GROQ_FREE_TIER_CONFIRMED=true` and providing the API-only key. Until then the application starts with live answers disabled. [Groq model permissions](https://console.groq.com/docs/model-permissions) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
+
+### Persistent stack for manual inspection
+
+Run these commands from the repository in a normal PowerShell terminal with Docker access. Keep `GROQ_API_KEY` blank in `.env`. After verifying the Groq Free plan, model access and limits, enter the key at the masked prompt.
+
+```powershell
+$env:LLM_PROVIDER = 'groq'
+$env:GROQ_FREE_TIER_CONFIRMED = 'true'
+$g1InspectionKey = Read-Host 'Groq API key' -AsSecureString
+$env:GROQ_API_KEY = [System.Net.NetworkCredential]::new('', $g1InspectionKey).Password
+try {
+    docker compose --env-file .env --project-name virallens-g1-inspect up --build -d
+    if ($LASTEXITCODE -ne 0) { throw 'The inspection stack failed to start.' }
+} finally {
+    Remove-Item Env:GROQ_API_KEY -ErrorAction SilentlyContinue
+    $g1InspectionKey.Dispose()
+}
+```
+
+With the default `APP_PORT=8080` and `APP_ORIGIN=http://127.0.0.1:8080`, open [ViralLens](http://127.0.0.1:8080). The [readiness endpoint](http://127.0.0.1:8080/health/ready) should report `status: ready` and `provider: groq`. If you change the port, update both settings and use the configured origin. This Compose project keeps its named database volume across stops and starts.
+
+Register an account, open Documents, upload a synthetic PDF with selectable text, and wait for **Ready**. Start a chat, ask a question with a known answer in the PDF, and select its page citation to compare the excerpt and original page.
+
+To stop the services and preserve the account, documents, and chats for the next inspection, run:
+
+```powershell
+docker compose --env-file .env --project-name virallens-g1-inspect stop
+```
+
+### G1 verification
+
+Run `pnpm run g1:typecheck`, `pnpm run g1:test`, and `pnpm --filter @virallens/web exec next build` for non-Docker checks. The tests use synthetic PDFs, local MiniLM and a mocked Groq transport.
+
+From a normal PowerShell terminal with Docker access:
+
+```powershell
+.\scripts\g1-verify.ps1
+```
+
+The runner creates a fresh Compose project with generated fixture-only database passwords, starts the application, and verifies signup, origin checks, private upload, the worker, one grounded answer, idempotent replay, citation file headers and exact bytes, and access isolation. It removes the temporary project and its fixture volume on exit. Use `-Port` if port 8089 is occupied. After Free-plan verification and process-local Groq configuration, run the same script with `-Live` for one synthetic live question. Browser rendering still requires opening the citation in the running application.
+
+Local verification passed for eight G1 tests, TypeScript, the production web build, the frozen lockfile, Compose configuration and the PowerShell script syntax. An embedded PostgreSQL/pgvector rehearsal exercised the migration, role grants, pg-boss calls and retrieval through citation lookup. A browser fixture rendered the cited physical page at 1600, 1440, 1280, 1024, 390 and 320 px. At 1280 px the overlay preserved the workspace width and returned keyboard focus to the citation on close.
+
+**Live Groq Compose smoke test passed.** The operator supplied these terminal lines:
+
+```text
+Verifying isolated project virallens-g1-cdae825fd824 in groq mode at http://127.0.0.1:8089
+PASS G1 groq: signup, origin, private upload, automatic index, failure, grounded answer, replay, citation bytes and physical page, tenant isolation, logout
+```
+
+The smoke test requires provider `groq` at readiness and registration and checks that the synthetic question returns **42** with a citation to physical page **2** and the original PDF bytes. In this mode the API makes a direct request to Groq and has no mock fallback.
+
+**G1 closure passed on December 11, 2026.** The owner manually verified registration, upload and indexing, real Groq resume answers and follow-ups, salary abstention, claim-level citations, original-page rendering, and responsive source viewing. The owner also observed rate limiting. In isolated Docker project `virallens-g1-d9918ca4dcdb`, the automated live smoke verified a synthetic education answer with page **1** evidence, salary abstention, `429` with `Retry-After`, recovery using the same turn ID, and exactly one persisted exchange after replay. All 10 G1 unit tests, both TypeScript checks, and the staged exclusions and secret scan passed. The inspection volume was left in place.
 
 ## Setup
 
@@ -25,7 +84,7 @@ On Node 26, this command runs the same embedding test with Node network access d
 node --permission --allow-fs-read=* --allow-addons --test-isolation=none --test tests/g0/embedding.test.ts
 ```
 
-`.env.example` contains placeholders for the service configuration. G0 needs no Groq key. The backend configuration defaults to `openai/gpt-oss-20b` and keeps Groq disabled unless a key and explicit Free-plan confirmation are supplied. The code performs no provider calls.
+`.env.example` contains placeholders for the service configuration. The G0 checks need no Groq key and perform no provider calls.
 
 ## G0 evidence
 
@@ -72,4 +131,4 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g0-infra
 
 The full runner creates a fresh isolated project with no published database ports and process-only fixture credentials. It runs the database, queue, offline media, memory, and persistence checks and retains the fixture volume and transcript. It is unnecessary for the targeted follow-up if the earlier fixture volume and image are present. No Groq key is needed.
 
-The planned assessment command remains `docker compose up --build` once the application stack is implemented. This G0 runner is for the isolated verification stack. G1 requires separate approval.
+The G0 runner targets the isolated infrastructure fixture. Use the G1 instructions above for the application stack.

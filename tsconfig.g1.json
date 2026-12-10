@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2024", "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+    "module": "NodeNext", "strict": true, "noEmit": true, "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true, "skipLibCheck": true, "typeRoots": ["apps/api/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": [
+    "apps/api/src/**/*.ts", "apps/worker/src/**/*.ts",
+    "packages/server/src/encoder.ts", "packages/server/src/migrate.ts",
+    "packages/shared/src/**/*.ts", "tests/g1/**/*.ts"
+  ],
+  "exclude": ["apps/worker/src/g0-pdf.ts"]
+}

@@ -8,6 +8,7 @@
   "dependencies": {
     "@virallens/server": "workspace:*",
     "@virallens/shared": "workspace:*",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "pg-boss": "12.41.0"
   }
 }

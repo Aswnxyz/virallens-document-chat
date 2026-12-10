@@ -4,8 +4,9 @@ export const SYNTHETIC_TABLE = [
   ["South", "17", "2025"],
 ];
 
-export function syntheticPdf(): Uint8Array {
-  const pageOne = "BT /F1 12 Tf 1 0 0 1 48 740 Tm (ViralLens synthetic fixture) Tj ET\n";
+export function syntheticPdf(firstPage = "ViralLens synthetic fixture"): Uint8Array {
+  const text = firstPage.replace(/[\\()]/g, "\\$&");
+  const pageOne = `BT /F1 12 Tf 1 0 0 1 48 740 Tm (${text}) Tj ET\n`;
   const pageTwo = "BT /F1 12 Tf\n" + SYNTHETIC_TABLE.flatMap((row, rowIndex) =>
     row.map((value, columnIndex) =>
       `1 0 0 1 ${48 + columnIndex * 130} ${740 - rowIndex * 22} Tm (${value}) Tj\n`,
