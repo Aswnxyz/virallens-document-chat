@@ -139,7 +139,7 @@ export default function DocumentManager({ document, onClose, onChange, onDeleted
           </ul>
         </section>
       </>}
-      {confirmDelete ? <section className="stack" aria-labelledby="delete-title">
+      {confirmDelete ? <section className="stack danger-zone" aria-labelledby="delete-title">
         <h3 id="delete-title">Delete this document?</h3>
         <p>All versions, original PDFs, and chats that used this document will be deleted from the workspace.</p>
         <div className="row justify-end">

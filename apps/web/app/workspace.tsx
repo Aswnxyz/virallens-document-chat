@@ -15,6 +15,12 @@ const sections = [
   { name: "Settings", icon: Settings },
 ] as const;
 type Section = typeof sections[number]["name"];
+type ListState = "loading" | "loaded" | "unavailable";
+const sectionDescription: Record<Section, string> = {
+  Documents: "Upload, organize, and manage the PDFs you chat with.",
+  Chats: "Return to previous conversations and their original sources.",
+  Settings: "Manage your session and review how your data is used.",
+};
 type ChatSummary = Pick<Conversation, "id" | "title" | "readOnly">;
 const formatDate = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));
 const disclosure = "Your question, shortened recent exchanges and selected excerpts may be sent to Groq. Original PDFs and embeddings stay local. Groq may retain data for reliability and abuse monitoring for up to 30 days, subject to legal exceptions.";
@@ -59,7 +65,7 @@ function Auth({ onSignIn }: { onSignIn: (user: Identity) => void }) {
 }
 
 function Brand() {
-  return <span className="brand"><BookOpen size={19} aria-hidden="true" /><span>ViralLens</span></span>;
+  return <span className="brand"><span className="brand-mark"><BookOpen size={18} aria-hidden="true" /></span><span className="brand-name">ViralLens</span></span>;
 }
 
 export default function Workspace() {
@@ -77,7 +83,7 @@ export default function Workspace() {
   }, [startupRetry]);
   if (startupError) return <main id="main" className="auth-shell"><div role="alert">{startupError}{" "}
     <button className="text-button" onClick={() => { setStartupError(""); setStartupRetry(startupRetry + 1); }}>Retry</button></div></main>;
-  if (user === undefined) return <main id="main" className="auth-shell" role="status">Loading workspace…</main>;
+  if (user === undefined) return <main id="main" className="auth-shell"><div className="startup" role="status"><Brand /><p><LoaderCircle size={16} aria-hidden="true" /> Loading workspace…</p></div></main>;
   if (!user) return <Auth onSignIn={setUser} />;
   return <SignedIn key={user.id} user={user} onSignOut={() => setUser(null)} />;
 }
@@ -87,6 +93,8 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
   const [chat, setChat] = useState<Conversation | null>(null);
   const [recent, setRecent] = useState<ChatSummary[]>([]);
   const [docs, setDocs] = useState<DocumentSummary[]>([]);
+  const [chatList, setChatList] = useState<ListState>("loading");
+  const [documentList, setDocumentList] = useState<ListState>("loading");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -109,8 +117,14 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
   }
   useEffect(() => {
     const controller = new AbortController();
-    void api<ChatSummary[]>("/conversations", { signal: controller.signal }).then(setRecent).catch((cause) => {
-      if (!controller.signal.aborted && cause instanceof ApiError && cause.status !== 401) setError(errorMessage(cause));
+    void api<ChatSummary[]>("/conversations", { signal: controller.signal }).then((items) => {
+      if (controller.signal.aborted) return;
+      setRecent(items);
+      setChatList("loaded");
+    }).catch((cause) => {
+      if (controller.signal.aborted) return;
+      setChatList("unavailable");
+      if (cause instanceof ApiError && cause.status !== 401) setError(errorMessage(cause));
     });
     return () => controller.abort();
   }, [version, chat?.id]);
@@ -123,11 +137,15 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
         const items = await api<DocumentSummary[]>("/documents", { signal: controller.signal });
         if (controller.signal.aborted) return;
         setDocs(items);
+        setDocumentList("loaded");
         if (items.some((item) => item.state === "pending")) {
           timer = setTimeout(load, Date.now() - start > 60_000 ? 5000 : 2000);
         }
       } catch (cause) {
-        if (!controller.signal.aborted) setError(errorMessage(cause));
+        if (!controller.signal.aborted) {
+          setDocumentList("unavailable");
+          setError(errorMessage(cause));
+        }
       }
     }
     void load();
@@ -255,16 +273,17 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
         }} onPurged={sourcePurged}
         onSessionEnd={onSignOut} newChat={newChat} onSource={inspect} /> :
         <div className="library">
-          <header className="page-title row between"><h1 ref={heading} tabIndex={-1}>{section}</h1>
-            {section === "Chats" && newChat}</header>
+          <header className="page-title row between"><div><h1 ref={heading} tabIndex={-1}>{section}</h1>
+            <p className="muted">{sectionDescription[section]}</p></div>
+            {section !== "Settings" && newChat}</header>
           {section === "Documents" && <>
-            <div className="row between library-actions"><label className="search"><Search size={17} /><span className="sr-only">Search titles</span>
-              <input type="search" placeholder="Search titles" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-              {newChat}</div>
             <UploadForm onUpload={() => setVersion((value) => value + 1)} />
+            <div className="row between library-actions"><h2>Document library</h2><label className="search"><Search size={17} /><span className="sr-only">Search titles</span>
+              <input type="search" placeholder="Search titles" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+            </div>
             <div className="document-list" aria-label="Documents">
               {shown.map((doc) => <div className="document-row" key={doc.id}>
-                <FileText className="doc-icon" size={20} />
+                <span className="doc-icon"><FileText size={18} aria-hidden="true" /></span>
                 <div className="doc-name"><strong>{doc.title}</strong><span className="metadata">Version {doc.number} · {doc.filename}</span>
                   {doc.errorCode && <span className="error-text">{errorMessage(doc.errorCode)}</span>}
                   {!!doc.textlessCount && <span className="muted">{doc.textlessCount} pages without searchable text</span>}</div>
@@ -281,13 +300,20 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
                   }}>Manage</button>
                 </div>
               </div>)}
-              {!shown.length && <p className="empty">{docs.length ? "No titles match your search." : "Upload a PDF to add your first document."}</p>}
+              {documentList === "loading" && <p className="empty list-status" role="status">Loading documents…</p>}
+              {documentList === "unavailable" && !shown.length && <p className="empty list-status">Documents are unavailable.</p>}
+              {documentList === "loaded" && !shown.length && <div className="empty list-empty"><span className="state-icon">{docs.length ? <Search size={20} /> : <FileText size={20} />}</span>
+                <h3>{docs.length ? "No matching documents" : "No documents yet"}</h3>
+                <p>{docs.length ? "Try a different title." : "Upload a PDF to start your library."}</p></div>}
             </div>
           </>}
           {section === "Chats" && <div className="document-list">
-            {recent.length ? recent.map((item) => <button className="chat-row" key={item.id} disabled={busy} onClick={() => void open(item.id)}>
-              <MessageSquare size={18} /><span>{item.title}</span>{item.readOnly && <span className="metadata">Read-only</span>}</button>)
-              : <p className="empty">Ready documents can be used to start a chat.</p>}
+            {recent.map((item) => <button className="chat-row" key={item.id} disabled={busy} onClick={() => void open(item.id)}>
+              <span className="state-icon"><MessageSquare size={18} /></span><span>{item.title}</span>{item.readOnly && <span className="metadata">Read-only</span>}</button>)}
+            {chatList === "loading" && <p className="empty list-status" role="status">Loading chats…</p>}
+            {chatList === "unavailable" && !recent.length && <p className="empty list-status">Chats are unavailable.</p>}
+            {chatList === "loaded" && !recent.length && <div className="empty list-empty"><span className="state-icon"><MessageSquare size={20} /></span>
+                <h3>No conversations yet</h3><p>Start a chat when a document is ready.</p></div>}
           </div>}
           {section === "Settings" && <div className="settings stack">
             <h2>Account</h2><p>{user.email}</p>
@@ -353,15 +379,16 @@ function UploadForm({ onUpload }: { onUpload: () => void }) {
     finally { if (!controller.signal.aborted) setBusy(false); }
   }
   return <form className="upload-form" onSubmit={submit}>
-    <div><label htmlFor="pdf-upload">Upload PDF</label><p className="muted" id="upload-size">Up to 10 MiB · 200 pages</p></div>
+    <div className="upload-title"><span className="state-icon"><Upload size={19} aria-hidden="true" /></span>
+      <div><label htmlFor="pdf-upload">Upload PDF</label><p className="muted" id="upload-size">Up to 10 MiB · 200 pages</p></div></div>
     <input ref={input} id="pdf-upload" type="file" accept="application/pdf,.pdf" disabled={busy} aria-describedby="upload-size"
       onChange={(event) => { setFile(event.target.files?.[0] ?? null); setAccepted(false); setError(""); }} />
-    <button className="secondary" disabled={!file || busy}><Upload size={17} /> Upload</button>
+    <button className="primary" disabled={!file || busy}>{busy ? "Uploading…" : "Upload"}</button>
     {file && <p className="metadata full">{file.name} · {new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(file.size / 1024)} KiB</p>}
     {busy && <div className="full"><progress aria-label="PDF transfer" value={progress ?? undefined} max={100} />
       {progress === 100 && <p role="status">Waiting for upload acceptance…</p>}</div>}
     {error && <p className="error full" role="alert">{error}</p>}
-    {accepted && <p role="status" className="full muted">Upload accepted. Processing will start automatically.</p>}
+    {accepted && <p role="status" className="full muted">Upload accepted. Track indexing in the document library.</p>}
   </form>;
 }
 
@@ -420,6 +447,7 @@ function Chat({ chat, mode, heading, onBack, onTurn, onSource, onReadOnly, onPur
     </div></header>
     <div className="transcript"><div className="reading-width">
       {!chat.turns.length && !pending && !failed && !chat.readOnly && <div className="empty chat-empty">
+        <span className="state-icon"><MessageSquare size={22} aria-hidden="true" /></span>
         <h2>Ask a question about your documents</h2>
         <button className="secondary" onClick={() => { setDraft("What are the main findings?"); composer.current?.focus(); }}>What are the main findings?</button>
       </div>}

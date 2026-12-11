@@ -154,7 +154,7 @@ Clean startup passed on `8db4ff9` in project `virallens-g3-c3750724e9ec` with an
 
 The separate cold run `virallens-g3-16ec185e4174` reached keyless readiness after 306.48 seconds. Its PowerShell homepage probe failed on assignment to read-only `$HOME`. The corrected probe passed in the fresh checkout above. Eight host samples near the end of the cold build recorded a low of 594 MiB available and peaks of 20,932 pages read and 58,265 pages written per second. This sampling window did not cover the entire cold build.
 
-Live Groq verification, automated browser and database checks, benchmarking, and clean startup are complete. Manual screen-reader and physical mobile-keyboard verification remain open. Include a real 200% browser zoom pass in the manual desktop review. Full-scope latency remains a measured limitation on the verification host. G3 remains at its acceptance checkpoint.
+**G3 is closed with owner approval.** Live Groq verification, automated browser and database checks, benchmarking, and clean startup are complete. The owner deferred manual Narrator, extended keyboard and native 200% browser zoom, and physical mobile-keyboard verification. These checks remain **untested**. The owner accepted the measured full-scope latency as a performance limitation. The isolated accessibility stack was stopped with its volume retained.
 
 ### Manual accessibility verification
 
@@ -202,6 +202,14 @@ Run the separate live smoke only from a PowerShell process already configured wi
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verify.ps1 -Mode Live -Port 8096
 ```
+
+## Submission and hosting
+
+The release UI refinement is available for local visual acceptance at `http://127.0.0.1:8093` while the `virallens-ui-review` Compose project is running in mock mode. It has its own data volume. The refreshed interface keeps the existing document and citation workflows, with clearer library statuses, loading and empty states, and a consistent layout across sign-in, library, chat, settings, and the original PDF viewer. The production Docker build, both TypeScript checks, 14 unit and regression tests, and the existing Chromium and axe workflow passed.
+
+The submission can use the verified Docker Compose startup. After preparing the local `.env` and pinned embedding model in [Run G1](#run-g1), set `LLM_PROVIDER=mock` in `.env` for a keyless review and run `docker compose up --build`. This keeps the web UI, API, ingestion worker, PostgreSQL with pgvector, and Caddy together, with a named data volume and a loopback entry point.
+
+For an optional public URL, a single OCI Always Free Ampere A1 VM is the closest fit. Oracle documents up to 2 OCPUs and 12 GB RAM for Always Free tenancies, subject to regional capacity and idle reclamation. It needs an ARM64 build and smoke check for the pinned images, native PDF renderer, and ONNX runtime, plus a public HTTPS endpoint and secure cookies. Free Render instances do not offer a persistent disk for the stack, and free Render PostgreSQL expires after 30 days. Public hosting was assessed only. [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Render free instance limits](https://render.com/docs/free)
 
 ## G0 setup
 
