@@ -83,7 +83,7 @@ try {
   const app=conversations(timed,encoder,llm);
   const baseCpu=await cgroup("cpu.stat");
   const loadPdf=fixturePdf(Array.from({length:200},(_,i)=>
-    `Synthetic ingestion page ${i+1}. `+"Canonical orchid inspection log sample values for this workload. ".repeat(80)),8*1024*1024);
+    `Synthetic ingestion page ${i+1}.\n`+"Canonical orchid inspection log sample values for this workload.\n".repeat(41)),9*1024*1024);
   assert.ok(loadPdf.length<10*1024*1024);
   async function activeUploads(uploads:{id:string}[]) {
     const states=await Promise.all(uploads.map(async upload=>

@@ -5,8 +5,8 @@ export function fixturePdf(pages: string[], size = 0): Uint8Array {
     `<< /Type /Pages /Kids [${pages.map((_, index) => 3 + index * 2 + " 0 R").join(" ")}] /Count ${pages.length} >>`,
   ];
   for (const [index, page] of pages.entries()) {
-    const escaped = page.replace(/[\\()]/g, "\\$&");
-    const stream = page ? `BT /F1 12 Tf 1 0 0 1 48 740 Tm (${escaped}) Tj ET\n` : "";
+    const escaped = page.split("\n").map((line) => line.replace(/[\\()]/g, "\\$&")).join(") Tj T* (");
+    const stream = page ? `BT /F1 12 Tf 16 TL 1 0 0 1 48 740 Tm (${escaped}) Tj ET\n` : "";
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${4 + index * 2} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}endstream`,
