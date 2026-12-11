@@ -1,9 +1,11 @@
 [CmdletBinding()]
 param(
   [ValidateSet('Mock','Live','Benchmark','Checkout')][string]$Mode = 'Mock',
-  [ValidateRange(1024,65535)][int]$Port = 8095
+  [ValidateRange(1024,65535)][int]$Port = 8095,
+  [switch]$FullScopeConcurrentOnly
 )
 $ErrorActionPreference = 'Stop'
+if ($FullScopeConcurrentOnly -and $Mode -ne 'Benchmark') { throw 'The scope switch applies to benchmarking only.' }
 $root = Split-Path -Parent $PSScriptRoot
 $project = 'virallens-g3-' + [guid]::NewGuid().ToString('N').Substring(0,12)
 $work = Join-Path $root 'tmp'
@@ -112,7 +114,9 @@ services:
         Start-Sleep -Milliseconds 600
       } while($true)
     }
-    Invoke-Compose --profile checks run --rm --no-deps -e "G3_ISOLATED_PROJECT=$project" -e API_DATABASE_URL -e MIGRATION_DATABASE_URL smoke node tests/g3/benchmark.ts
+    $benchmarkArgs=@()
+    if ($FullScopeConcurrentOnly) { $benchmarkArgs+='--full-scope-concurrent-only' }
+    Invoke-Compose --profile checks run --rm --no-deps -e "G3_ISOLATED_PROJECT=$project" -e API_DATABASE_URL -e MIGRATION_DATABASE_URL smoke node tests/g3/benchmark.ts @benchmarkArgs
     Write-Output "Docker samples $statsFile"
   } else {
     Invoke-Check 'browser' {

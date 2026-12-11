@@ -50,6 +50,7 @@ const docs:string[]=[];
 const question="What is the measured Orchid facility inspection total for the synthetic operating period?";
 const rowsPerVersion=1500;
 const batch=30;
+const fullScopeConcurrentOnly=process.argv.includes("--full-scope-concurrent-only");
 
 try {
   await encoder.ready;
@@ -90,11 +91,11 @@ try {
       (await ingester.call("/documents/"+upload.id)).json()));
     return states.map(item=>item.state==="pending" && item.status!=="Queued");
   }
-  for(const depth of [1,5,20]){
+  for(const depth of fullScopeConcurrentOnly ? [20] : [1,5,20]){
     const chat=await app.create(user.owner.id,docs.slice(0,depth));
     await app.answer(user.owner.id,chat.id,randomUUID(),question);
     for(let i=0;i<3;i++) await app.answer(user.owner.id,chat.id,randomUUID(),question);
-    for(const concurrent of [false,true]){
+    for(const concurrent of fullScopeConcurrentOnly ? [true] : [false,true]){
       const uploads:{id:string}[]=[];
       if(concurrent){
         for(let i=0;i<3;i++) uploads.push(await ingester.upload(`synthetic-near-limit-${i+1}.pdf`,loadPdf));
