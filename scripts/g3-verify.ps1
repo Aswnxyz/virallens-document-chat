@@ -93,8 +93,8 @@ services:
   Wait-Ready $expectProvider
   Write-Output "G3 readiness provider=$expectProvider composeSeconds=$startedSeconds readySeconds=$([Math]::Round($watch.Elapsed.TotalSeconds,2))"
   if($Mode -eq 'Checkout') {
-    $home=Invoke-WebRequest -Uri $env:APP_ORIGIN -UseBasicParsing -TimeoutSec 10
-    if($home.StatusCode -ne 200 -or $home.Content -notmatch 'ViralLens') {throw 'Clean checkout web smoke failed.'}
+    $webResponse=Invoke-WebRequest -Uri $env:APP_ORIGIN -UseBasicParsing -TimeoutSec 10
+    if($webResponse.StatusCode -ne 200 -or $webResponse.Content -notmatch 'ViralLens') {throw 'Clean checkout web smoke failed.'}
     Write-Output "PASS G3 clean checkout $head with isolated project $project and no Groq key"
   } elseif($live) {
     Invoke-Compose exec -T -e "G3_ISOLATED_PROJECT=$project" -e 'SMOKE_URL=http://proxy:8080' api node tests/g3/evaluation.ts --live
