@@ -65,4 +65,4 @@ docker compose down -v
 docker compose up --build -d
 ```
 
-The next reviewer must download the pinned model with `pnpm run g0:model` if `.models/` is absent. Do not reuse the generated demo PDFs as evidence of real extraction quality; they exist only to make the lifecycle deterministic.
+The next reviewer must download the pinned model with the quickstart's `corepack pnpm run g0:model` command if `.models/` is absent. Do not reuse the generated demo PDFs as evidence of real extraction quality; they exist only to make the lifecycle deterministic.

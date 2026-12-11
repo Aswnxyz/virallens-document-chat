@@ -2,9 +2,11 @@
 
 ViralLens is a private, citation-first document workspace. A user registers, uploads PDFs, asks questions across a fixed set of ready documents, and verifies every supported claim against the exact page in the original file. Replacement and deletion are explicit lifecycle operations: old conversations become read-only, historical citations remain viewable, and deleting a logical document purges its versions, files, index, jobs, and scoped chats.
 
-**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. G4 submission preparation is in progress: the final clean-reviewer rehearsal and owner-only actions remain. The repository has not been pushed or deployed. The proven review path is a loopback-only Docker Compose stack in offline mock mode.
+**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. The G4 clean-reviewer rehearsal passed on commit `1919cb0`; remaining work is owner-only: license selection, demo recording, remote creation, and explicit push approval. The repository has not been pushed or deployed. The supported review path is a loopback-only Docker Compose stack in offline mock mode.
 
-**Audit basis.** This repository does not contain a separate copy of the original assignment text. Requirements, submission constraints, and acceptance criteria are audited against the approved [product and engineering architecture](docs/architecture.md), the delivery rules in [AGENTS.md](AGENTS.md), and the recorded gate evidence below. The source prompt supplied to the implementation agent described the same product, privacy, lifecycle, and no-paid-service constraints.
+**Demo.** Pending owner recording. The [demo recording guide](docs/demo-script.md) contains the shot list, synthetic fixtures, narration, and reset steps.
+
+**Audit basis.** This repository does not contain a separate copy of the original assignment text. Requirements, submission constraints, and acceptance criteria are audited against the approved [product and engineering architecture](docs/architecture.md), the delivery rules in [AGENTS.md](AGENTS.md), and the recorded gate evidence below. The implementation conversation and the approved architecture describe the same product, privacy, lifecycle, and no-paid-service constraints.
 
 ## Reviewer quickstart: offline mock mode
 
@@ -12,8 +14,8 @@ This is the recommended path for an assessor who wants to see the complete workf
 
 ### Prerequisites
 
-- Docker Desktop or Docker Engine with Linux containers and the Compose plugin. Docker Desktop needs about 8 GiB of RAM available for the full stack and build.
-- Node 24 LTS and pnpm `12.21.0` to fetch and verify the pinned local embedding model. Node is not used by the running application outside Docker.
+- Docker Desktop or Docker Engine with Linux containers and the Compose plugin. The rehearsal used a Docker VM with about 3.9 GiB of memory on a 7.7 GiB host. Close other heavy containers during the first build if memory is constrained.
+- Node 24 LTS and pnpm `12.21.0` to fetch and verify the pinned local embedding model. If pnpm is not already available, use `corepack prepare pnpm@12.21.0 --activate` and run the host commands as `corepack pnpm ...`. Node is not used by the running application outside Docker.
 - Internet access for the first Docker build and the one-time model download. A loopback port, by default `8080`, must be free.
 - A modern Chromium browser is the tested browser. Other engines were not verified.
 
@@ -25,12 +27,13 @@ From the repository root:
 git clone <repository-url> virallens
 cd virallens
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
-corepack enable
 corepack prepare pnpm@12.21.0 --activate
-pnpm install --frozen-lockfile
-pnpm run g0:model
+corepack pnpm install --frozen-lockfile
+corepack pnpm run g0:model
 docker compose up --build
 ```
+
+Compose gives existing shell variables precedence over `.env`. If your shell already exports `APP_PORT`, `APP_ORIGIN`, or another variable from `.env.example`, clear it or set it to the same value before starting. The G4 rehearsal used a shell with those variables cleared.
 
 `pnpm run g0:model` downloads the pinned `Xenova/all-MiniLM-L6-v2` revision into the ignored `.models/` directory and verifies the quantized weights against the recorded SHA-256. The Docker build copies those assets; it does not download a model at runtime. A clean model download requires network access to Hugging Face. If it is unavailable, the stack cannot index documents.
 
@@ -49,10 +52,10 @@ The checked-in [`.env.example`](.env.example) is a local-review template. It use
 Use any PDF with selectable text, or generate the same synthetic two-page fixture used by the automated browser test:
 
 ```sh
-node --experimental-strip-types --input-type=module -e "import { fixturePdf } from './tests/g2/fixtures.ts'; import { writeFileSync, mkdirSync } from 'node:fs'; mkdirSync('artifacts/demo', { recursive: true }); writeFileSync('artifacts/demo/orchid-demo.pdf', Buffer.from(fixturePdf(['ViralLens demo brief. Synthetic document for the walkthrough.', 'Orchid survey counted exactly 31 specimens. The field team recorded observations under the same operating conditions.'])));"
+node --experimental-strip-types --input-type=module -e "import { fixturePdf } from './tests/g2/fixtures.ts'; import { writeFileSync, mkdirSync } from 'node:fs'; mkdirSync('artifacts/demo', { recursive: true }); writeFileSync('artifacts/demo/orchid-demo.pdf', Buffer.from(fixturePdf(['ViralLens demo brief. Synthetic document for the walkthrough.', 'Orchid survey counted exactly 31 specimens. The field team recorded observations under the same operating conditions.']))); writeFileSync('artifacts/demo/orchid-demo-v2.pdf', Buffer.from(fixturePdf(['ViralLens demo brief. Synthetic replacement for the walkthrough.', 'Orchid survey counted exactly 73 specimens. The field team recorded observations under the same operating conditions.'])));"
 ```
 
-Upload `artifacts/demo/orchid-demo.pdf`. The fixture has no personal or customer data and is intentionally small.
+Upload `artifacts/demo/orchid-demo.pdf`. The fixtures have no personal or customer data and are intentionally small. The second file is the replacement.
 
 ### Review the full workflow
 
@@ -60,7 +63,7 @@ Upload `artifacts/demo/orchid-demo.pdf`. The fixture has no personal or customer
 2. On Documents, upload the synthetic PDF and wait for the **Ready** status.
 3. Choose **Chat**, then **Start chat**, and ask: **How many specimens did the Orchid survey count?**
 4. The mock answer should include **31** and a **Page 2** citation. Open the citation to inspect the version, cited page, exact excerpt, rendered PDF, page controls, and zoom controls.
-5. Open **Manage**, replace the PDF with a second synthetic version, and confirm the old conversation becomes read-only while its historical citation still opens the Version 1 PDF. A replacement fixture with **73** is generated by the [demo recording guide](docs/demo-script.md).
+5. Open **Manage**, replace the PDF with `artifacts/demo/orchid-demo-v2.pdf`, and confirm the old conversation becomes read-only while its historical citation still opens the Version 1 PDF. The [demo recording guide](docs/demo-script.md) contains the same two-version walkthrough for recording.
 6. Delete the logical document and confirm that the library, chats, and historical source URLs are gone.
 
 ### Stop and reset
@@ -158,13 +161,13 @@ The table separates automated evidence from checks that remain untested. It is i
 | Tenant isolation and private file authorization | Passed | Foreign-user 404 checks and PostgreSQL transaction tests |
 | Queue rollback, fencing, concurrency, quotas, and cleanup | Passed | G2 transaction groups against PostgreSQL |
 | No paid AI, no OpenAI API, operator-verified Groq Free only | Passed | Provider configuration, tests, and recorded Live Free-plan runs |
-| Reproducible Docker Compose startup | Passed in G3; final G4 rehearsal pending | G3 clean checkout; documented quickstart rehearsed below before submission |
+| Reproducible Docker Compose startup | Passed | G3 clean checkout and the [G4 reviewer rehearsal](#g4-reviewer-rehearsal) |
 | Responsive visual design and owner acceptance | Passed | Owner acceptance of `106a703`; Chromium at 1600–320 px |
 | Automated accessibility checks | Passed | Axe zero violations in audited sign-in, library, and source views |
 | Manual Narrator, extended keyboard, native 200% zoom, physical phone keyboard | Untested | Deferred by the owner for the submission deadline |
 | Concise demo of the vertical slice and version/deletion flow | Pending owner recording | [Demo recording guide](docs/demo-script.md) |
 | Public repository, license, and public URL | Pending owner decision | See [licensing](#licensing) and [submission actions](#submission-checklist) |
-| Reliable zero-cost public deployment | Not attempted | [Hosting assessment](#zero-cost-public-hosting-assessment) recommends local review |
+| Reliable zero-cost public deployment | Not deployed; assessment only | [Hosting assessment](#zero-cost-public-hosting-assessment) recommends local review |
 
 ## Engineering decisions and trade-offs
 
@@ -196,7 +199,7 @@ The table separates automated evidence from checks that remain untested. It is i
 - **No database RLS or independent worker internet egress test.** Isolation is enforced through scoped SQL, composite keys, narrow grants, and automated cross-tenant tests.
 - **No public hosting, TLS, backups, monitoring, or multi-instance failover.** The review stack is loopback-only and uses local-development cookie settings when `COOKIE_SECURE=false`.
 - **The mock provider is deterministic and extractive.** It proves the contracts and plumbing, not the quality of a generative model.
-- **Demo video and license are not yet recorded or selected.** They are owner actions, not implementation gaps.
+- **Demo video and license are not yet recorded or selected.** The [demo recording guide](docs/demo-script.md) is ready; the recording and license choice are owner actions, not implementation gaps.
 
 ## Verification summary
 
@@ -209,8 +212,8 @@ The table separates automated evidence from checks that remain untested. It is i
 | G3 live Groq Free-plan sample | 4/4 outcomes; 2/2 answerable retrieval; 2/2 current; 1/1 historical | [G3 release verification](#g3-release-verification) |
 | G2 lifecycle and isolation | Passed, including immediate replacement exclusion and complete deletion | [G2 migration and verification](#g2-migration-and-verification) |
 | G3 performance workload | 180/180 turns completed; latency limitation recorded | [Performance workload](#performance-workload) |
-| Fresh reviewer startup | Pending final G4 rehearsal | Recorded below and in [AI_USAGE.md](AI_USAGE.md) |
-| Repository secret and binary scan | 14 commits checked; no Groq key pattern, tracked `.env`, PDF, or model binary | This section |
+| Fresh reviewer startup | Passed: fresh clone, copied `.env.example`, model verified, mock readiness in 17.02 s, HTTP smoke, and Chromium 1/1 | [G4 reviewer rehearsal](#g4-reviewer-rehearsal) |
+| Repository secret and binary scan | Full Git history checked; no Groq key pattern, tracked `.env`, PDF, or model binary | [AI_USAGE.md](AI_USAGE.md) |
 | Manual screen-reader, zoom, and physical mobile keyboard | Untested / deferred | [Manual accessibility verification](#manual-accessibility-verification) |
 
 ## Repository layout and hygiene
@@ -250,11 +253,28 @@ The owner is the copyright holder recorded in Git. Third-party packages remain u
 
 A reliable zero-cost public deployment **is not feasible within this submission window without adding unverified operational work**. The local loopback stack is the supported submission path.
 
-- Oracle Cloud Always Free Ampere A1 is the closest theoretical host for the Compose stack. It would require account availability, ARM64 image validation for PDF.js/ONNX, a public HTTPS domain, secure cookies, backups, monitoring, and a new security review. Capacity and idle reclamation are not guaranteed.
-- Render's free instances do not provide persistent local disk for this stack, and free Render PostgreSQL expires. That is not a safe match for durable PDFs, versions, and citations.
-- No paid service, credit card, or paid fallback is used. Public hosting was assessed only; no public URL exists.
+- Oracle Cloud Always Free Ampere A1 is the closest theoretical host for the Compose stack. As of December 2026, Oracle lists 2 OCPUs and 12 GB of memory for Always Free tenancies. Using it would require account availability, an ARM64 build and media check for PDF.js and ONNX, a public HTTPS domain, secure cookies, backups, monitoring, and a new security review. Capacity and idle reclamation are not guaranteed. [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+- Render's free web services spin down after inactivity, cannot attach a persistent disk, and its free PostgreSQL instance expires after 30 days with a 14-day grace period. That is not a safe match for durable PDFs, versions, and citations. [Render free instance limits](https://render.com/docs/free)
+- No paid service or paid fallback is used. Public hosting was assessed only; no Oracle account, public URL, or charge was created. Oracle signup normally requires card verification even for Always Free resources.
 
 If a public URL is mandatory after submission, treat the Oracle Free path as a separate deployment project with its own rehearsal. Do not delay the repository submission for it.
+
+## G4 reviewer rehearsal
+
+On December 11, 2026, the documented quickstart was executed from a fresh clone of commit `1919cb0` in isolated project `virallens-g4-review-e89f8f5c9992`. The clone was created from a local Git bundle into `tmp/`, contained no `.env` or `.models/`, and copied `.env.example` to `.env` without edits.
+
+| Check | Observed result |
+|---|---|
+| Host | Node `24.23.0`, pnpm `12.21.0`, Linux Docker `29.9.3`, Compose `5.7.0` |
+| Install | `pnpm install --frozen-lockfile` passed |
+| Model | `pnpm run g0:model` fetched and SHA-256 verified the 22,972,370-byte quantized weights |
+| Resolved Compose configuration | Loopback port `8080`, `LLM_PROVIDER=mock` |
+| Readiness | `{"status":"ready","provider":"mock"}` in **17.02 s** |
+| HTTP smoke | `PASS G1 mock: signup, origin, private upload, automatic index, failure, grounded answer, replay, citation bytes and physical page, tenant isolation, logout` |
+| Chromium | **1/1** workflow passed in **18.1 s**, including citation lineage, tenant isolation, replacement history, and deletion |
+| Cleanup | Its containers, networks, volume, clone, and bundle were removed; the existing `8092`, `8093`, and `8095` review stacks stayed running |
+
+The first rehearsal attempt did not reach readiness because the host shell already defined `APP_PORT=8094` and `APP_ORIGIN=http://127.0.0.1:8094`. Compose gives process environment variables precedence over `.env`, so the proxy published on 8094 while the probe used 8080. The retry cleared the documented variables in the child process and asserted the resolved port before startup. This is why the quickstart advises a clean shell. No runtime file changed after the successful rehearsal.
 
 ## Submission checklist
 
@@ -263,7 +283,7 @@ If a public URL is mandatory after submission, treat the Oracle Free path as a s
 - [x] Offline mock and live Groq instructions documented.
 - [x] Synthetic PDF path and full review workflow documented.
 - [x] Repository hygiene, secret scan, and binary scan completed.
-- [ ] Fresh reviewer startup rehearsed from a clean checkout.
+- [x] Fresh reviewer startup rehearsed from a clean checkout.
 - [x] Existing verification evidence preserved.
 - [ ] Owner chooses a license or explicitly confirms all rights reserved.
 - [ ] Owner records the demo video and supplies its URL.
