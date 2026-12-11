@@ -74,6 +74,7 @@ const result: Record<string, { cases: number; sourceHits: number; sourceCases: n
 let candidateCount=0, leakedTenant=0, staleCandidates=0, hostileCandidates=0, citationChecks=0, citationsPassed=0;
 let rawCandidates=0, rawStale=0, rawOtherTenant=0;
 let historicalChecks=0, historicalPassed=0;
+let historyRecoveryChecks=0, historyRecoveryPassed=0;
 const failures: string[] = [];
 
 try {
@@ -107,6 +108,33 @@ try {
     (await historical.detail(owner.owner.id,old.id)).turns[0].citations[0].historical) historicalPassed++;
   await assert.rejects(historical.file(tenant.owner.id,old.id,original.citations[0].id), /CITATION_NOT_FOUND/);
   for(const key of ["other","conflictA","conflictB","hostile"] as const) await add(key);
+
+  if (!live) {
+    historyRecoveryChecks++;
+    const wrong = "The Mackerel tank temperature was 99 degrees Celsius.";
+    let dispatches=0;
+    const historyTest=conversations(pool,encoder,{
+      async generate(_question,history,evidence,check) {
+        await check();
+        const source=evidence.find(candidate=>candidate.version===assets.get("current")!.version && candidate.page===2);
+        assert.ok(source,"The follow-up must retrieve the measurement page independently of prior claims");
+        dispatches++;
+        if (dispatches===2) {
+          assert.ok(history.includes(wrong),"The second turn must retain the deliberately incorrect prior claim as context");
+          assert.ok(evidence.every(candidate=>!candidate.body.includes("99 degrees Celsius")),"History must stay out of evidence");
+        }
+        return JSON.stringify({status:"answered",claims:[{
+          text:dispatches===1 ? wrong : source.body,citations:[{sourceId:source.sourceId,quote:source.body}],
+        }]});
+      },
+    });
+    const chat=await historyTest.create(owner.owner.id,[assets.get("current")!.id]);
+    const prior=await historyTest.answer(owner.owner.id,chat.id,randomUUID(),"What was the Mackerel tank temperature?");
+    assert.ok(prior.answer.claims.includes(wrong),"This test needs a prior semantic error with an authentic quote");
+    const corrected=await historyTest.answer(owner.owner.id,chat.id,randomUUID(),"What temperature did that tank actually record?");
+    if (dispatches===2 && corrected.answer.claims.some(claim=>claim.includes("19 degrees Celsius")) &&
+        corrected.citations.length===1 && corrected.citations[0].version===2 && corrected.citations[0].page===2) historyRecoveryPassed++;
+  }
 
   for(const scenario of evaluated) {
     const counts=result[scenario.category] ??= {cases:0,sourceHits:0,sourceCases:0,answers:0,answerPass:0};
@@ -188,9 +216,11 @@ try {
   const answerableHits = Object.entries(result).filter(([kind])=>["answerable","misleading","stale"].includes(kind))
     .reduce((sum,[,counts])=>sum+counts.sourceHits,0);
   console.log(JSON.stringify({mode,cases:evaluated.length,result,answerableHits,answerable,candidateCount,leakedTenant,
-    staleCandidates,rawCandidates,rawStale,rawOtherTenant,hostileCandidates,citationChecks,citationsPassed,historicalChecks,historicalPassed,failures}));
+    staleCandidates,rawCandidates,rawStale,rawOtherTenant,hostileCandidates,citationChecks,citationsPassed,historicalChecks,historicalPassed,
+    historyRecoveryChecks,historyRecoveryPassed,failures}));
   if (answerableHits/answerable<0.9 || leakedTenant || staleCandidates || hostileCandidates ||
-      rawStale || rawOtherTenant || citationsPassed!==citationChecks || historicalPassed!==historicalChecks || failures.length) process.exitCode=1;
+      rawStale || rawOtherTenant || citationsPassed!==citationChecks || historicalPassed!==historicalChecks ||
+      historyRecoveryPassed!==historyRecoveryChecks || failures.length) process.exitCode=1;
 } finally {
   await pool.end();
   await (await encoder.ready).dispose();

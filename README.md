@@ -88,7 +88,34 @@ Fourteen unit and regression tests and both TypeScript checks passed. The live G
 
 Docker project `virallens-g2-7be8372582d8` passed the G1 regression smoke and the G2 HTTP and PostgreSQL suites. These exercised a populated-schema upgrade, version cutover, historical and cross-user access, enqueue and publication rollback, retry exhaustion and recovery, concurrent replacement, deletion during indexing and inference, and document and storage quotas. A browser check at 1280 px passed replacement, read-only history, historical PDF rendering, confirmation, and chat purge.
 
-**G2 manual owner acceptance passed** against the persistent inspection stack for the implementation at `7dc5d83`. The owner uploaded and indexed Version 1 and confirmed retrieval of its expected values. After replacement, a new conversation retrieved the updated Version 2 values and its citation opened the original Version 2 PDF. The original conversation retained its historical Version 1 citation and original PDF. After deleting the logical document, the owner confirmed that both the Documents and Chats dashboards were empty. G2 is closed. G3 is pending separate approval.
+**G2 manual owner acceptance passed** against the persistent inspection stack for the implementation at `7dc5d83`. The owner uploaded and indexed Version 1 and confirmed retrieval of its expected values. After replacement, a new conversation retrieved the updated Version 2 values and its citation opened the original Version 2 PDF. The original conversation retained its historical Version 1 citation and original PDF. After deleting the logical document, the owner confirmed that both the Documents and Chats dashboards were empty. G2 is closed.
+
+## G3 release verification
+
+G3 adds repeatable Chromium and axe checks, a labeled retrieval evaluation, a PostgreSQL benchmark, and a clean Compose startup rehearsal. Chromium 143 exposed a missing `Map.prototype.getOrInsertComputed` in the modern PDF.js build. The citation viewer now loads the pinned library's bundled compatibility build and matching worker. The browser rerun rendered the original physical page. The retrieval query now materializes the query inputs and eligible tenant/version scope once and fetches full excerpt text after choosing the top candidates. Exact cosine distance, lexical rank, the 20-candidate limits, citation provenance, and authorization predicates are preserved. G3 adds no migrations.
+
+### Reproduce the checks
+
+Run from a PowerShell terminal in the repository with Docker Desktop's Linux engine running. The benchmark and checkout are separate runs so their CPU and memory loads stay separate. Use free loopback ports if the defaults are occupied.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run g0:model
+pnpm exec playwright install chromium
+pnpm run g2:test
+pnpm run g1:typecheck
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verify.ps1 -Mode Mock -Port 8095
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verify.ps1 -Mode Benchmark -Port 8099
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-clean-checkout.ps1 -Port 8098
+```
+
+Each run uses a generated Docker project, private database volume, and synthetic data. It removes its own containers, networks, and volume on exit. Clean checkout clones committed `HEAD`, copies the pinned local model assets, builds from scratch and checks keyless readiness. The existing inspection stack and its volume stay in place. Benchmark resource samples are written to the ignored `artifacts/g3/` directory. Summarize the run's actual `-stats.jsonl` path with `node tests/g3/summarize-stats.ts <path>`.
+
+Run the separate live smoke only from a PowerShell process already configured with an operator-confirmed Groq Free plan. The runner verifies readiness in `groq` mode, asserts that the real provider is selected, and uses synthetic PDFs. Clear the process credentials when finished.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verify.ps1 -Mode Live -Port 8096
+```
 
 ## G0 setup
 

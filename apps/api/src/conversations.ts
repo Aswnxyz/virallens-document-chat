@@ -38,25 +38,36 @@ export function conversations(pool: ReturnType<typeof database>, encoder: Pick<R
   }
 
   async function retrieve(owner: string, id: string, text: string, vector: number[]) {
-    const { rows } = await pool.query(`WITH keyword AS (
-      SELECT to_tsquery('simple', coalesce(string_agg(quote_literal(term), '|'), '')) AS q
+    const { rows } = await pool.query(`WITH keyword AS MATERIALIZED (
+      SELECT to_tsquery('simple', coalesce(string_agg(quote_literal(term), '|'), '')) AS q,
+        $4::vector AS query_vector
       FROM unnest(tsvector_to_array(to_tsvector('simple',$3))) AS words(term)
     ),
-      candidates AS MATERIALIZED (
-        SELECT ch.id,ch.document_id AS document,ch.version_id AS version,ch.body,ch.page,v.filename,
-          1-(ch.embedding <=> $4::vector) AS cosine, ch.search @@ q AS keyword, ts_rank_cd(ch.search,q) AS rank
+      scope AS MATERIALIZED (
+        SELECT cd.owner_id,cd.document_id,cd.version_id,v.filename
         FROM conversation_documents cd
         JOIN documents d ON d.owner_id=cd.owner_id AND d.id=cd.document_id AND d.latest_id=cd.version_id
         JOIN document_versions v ON (v.owner_id,v.document_id,v.id)=(cd.owner_id,cd.document_id,cd.version_id) AND v.state='ready'
-        JOIN document_chunks ch ON (ch.owner_id,ch.document_id,ch.version_id)=(cd.owner_id,cd.document_id,cd.version_id)
-        CROSS JOIN keyword WHERE cd.owner_id=$1 AND cd.conversation_id=$2
+        WHERE cd.owner_id=$1 AND cd.conversation_id=$2
+      ),
+      candidates AS MATERIALIZED (
+        SELECT ch.id,scope.owner_id,scope.document_id AS document,scope.version_id AS version,scope.filename,
+          1-(ch.embedding <=> query_vector) AS cosine, ch.search @@ q AS keyword, ts_rank_cd(ch.search,q) AS rank
+        FROM scope JOIN document_chunks ch
+          ON (ch.owner_id,ch.document_id,ch.version_id)=(scope.owner_id,scope.document_id,scope.version_id)
+        CROSS JOIN keyword
       ), semantic AS (
         SELECT *, 'semantic' AS modality FROM candidates ORDER BY cosine DESC,id LIMIT 20
       ), lexical AS (
         SELECT *, 'lexical' AS modality FROM candidates WHERE keyword ORDER BY rank DESC,id LIMIT 20
+      ), selected AS (
+        SELECT * FROM semantic UNION ALL SELECT * FROM lexical
       )
-      SELECT * FROM semantic UNION ALL SELECT * FROM lexical
-      ORDER BY modality, rank DESC, cosine DESC, id`, [owner, id, text, JSON.stringify(vector)]);
+      SELECT selected.id,selected.document,selected.version,ch.body,ch.page,selected.filename,
+        selected.cosine,selected.keyword,selected.rank,selected.modality
+      FROM selected JOIN document_chunks ch
+        ON (ch.owner_id,ch.document_id,ch.version_id,ch.id)=(selected.owner_id,selected.document,selected.version,selected.id)
+      ORDER BY selected.modality,selected.rank DESC,selected.cosine DESC,selected.id`, [owner, id, text, JSON.stringify(vector)]);
     const semantic = rows.filter((row) => row.modality === "semantic")
       .sort((a, b) => b.cosine - a.cosine || a.id.localeCompare(b.id)) as Candidate[];
     const lexical = rows.filter((row) => row.modality === "lexical")

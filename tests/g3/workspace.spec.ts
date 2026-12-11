@@ -6,7 +6,8 @@ import type { Turn } from "../../packages/shared/src/g1.ts";
 
 const origin = process.env.G3_BASE_URL;
 test.skip(!origin, "Use the generated isolated G3 mock stack.");
-const oldPdf = Buffer.from(fixturePdf(["Cover sheet", "Orchid survey counted exactly 31 specimens."]));
+const oldPdf = Buffer.from(fixturePdf(["Cover sheet", "Orchid survey counted exactly 31 specimens. " +
+  "Synthetic observations were recorded by the field team under the same operating conditions. ".repeat(3)]));
 const newPdf = Buffer.from(fixturePdf(["Cover sheet", "Orchid survey counted exactly 73 specimens."]));
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const audit = async (page: Page, stage: string) => {
@@ -126,8 +127,12 @@ test("browser workflow preserves citation lineage, tenant isolation, and deletio
 
   await page.setViewportSize({width:1280,height:900});
   await page.getByRole("button",{name:"Documents",exact:true}).click();
-  await upload(page,"empty-fixture.pdf",Buffer.from(fixturePdf([""])));
-  await expect(page.locator(".document-row").filter({hasText:"empty-fixture"}).locator(".failed")).toBeVisible();
+  const longTitle="empty-fixture-"+"long-synthetic-filename-".repeat(4)+"end";
+  await upload(page,longTitle+".pdf",Buffer.from(fixturePdf([""])));
+  await page.setViewportSize({width:320,height:740});
+  await expect(page.locator(".document-row").filter({hasText:longTitle}).locator(".failed")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({width:1280,height:900});
   await page.getByRole("button",{name:"Manage orchid-fixture"}).click();
   await page.getByRole("button",{name:"Delete document…",exact:true}).click();
   await page.getByRole("button",{name:"Delete document",exact:true}).click();

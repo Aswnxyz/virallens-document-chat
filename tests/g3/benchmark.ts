@@ -14,13 +14,19 @@ const admin=database(process.env.MIGRATION_DATABASE_URL!);
 const api=database(process.env.API_DATABASE_URL!);
 const encoder=createEncoder();
 const sql:number[]=[];
+let retrievalPlanInput: {query:string; args:unknown[]} | undefined;
 const timed=new Proxy(api,{
   get(target,property) {
     const value=Reflect.get(target,property);
     if(property==="query") return async (query:string,args:unknown[])=>{
       const start=performance.now();
       try { return await target.query(query,args); }
-      finally { if(query.startsWith("WITH keyword")) sql.push(performance.now()-start); }
+      finally {
+        if (query.startsWith("WITH keyword")) {
+          sql.push(performance.now()-start);
+          retrievalPlanInput={query,args};
+        }
+      }
     };
     return typeof value==="function" ? value.bind(target) : value;
   },
@@ -131,6 +137,16 @@ try {
   console.log(JSON.stringify({kind:"workload",chunksPerVersion:rowsPerVersion,versions:20,queriesPerWarmTurn:2,measuredTurnsPerCell:batch,
     ingestionPdfBytes:loadPdf.length,ingestionPages:200,cgroupCpuStart:baseCpu,cgroupCpuEnd:await cgroup("cpu.stat"),
     cgroupPeakBytes:await cgroup("memory.peak")}));
+  assert.ok(retrievalPlanInput);
+  const explained=await api.query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+retrievalPlanInput.query,retrievalPlanInput.args);
+  type Node={"Node Type":string;"Actual Rows":number;"Actual Loops":number;"Shared Hit Blocks":number;
+    "Shared Read Blocks":number;"Temp Written Blocks":number;"Actual Total Time":number;Plans?:Node[]};
+  function summarize(node:Node):object {
+    return {node:node["Node Type"],rows:node["Actual Rows"],loops:node["Actual Loops"],ms:node["Actual Total Time"],
+      hitBlocks:node["Shared Hit Blocks"],readBlocks:node["Shared Read Blocks"],tempWrites:node["Temp Written Blocks"],children:node.Plans?.map(summarize)};
+  }
+  const plan=explained.rows[0]["QUERY PLAN"][0];
+  console.log(JSON.stringify({kind:"full-scope-plan",executionMs:plan["Execution Time"],plan:summarize(plan.Plan)}));
 } finally {
   await Promise.all([admin.end(),api.end(),encoder.ready.then(x=>x.dispose())]);
 }
