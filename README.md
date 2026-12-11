@@ -205,7 +205,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verif
 
 ## Submission and hosting
 
-The release UI refinement is available for local visual acceptance at `http://127.0.0.1:8093` while the `virallens-ui-review` Compose project is running in mock mode. It has its own data volume. The refreshed interface keeps the existing document and citation workflows, with clearer library statuses, loading and empty states, and a consistent layout across sign-in, library, chat, settings, and the original PDF viewer. The production Docker build, both TypeScript checks, 14 unit and regression tests, and the existing Chromium and axe workflow passed.
+The premium UI redesign is available for local visual acceptance at `http://127.0.0.1:8095` while the isolated `virallens-premium-review` Compose project is running in mock mode. It uses its own database volume. Sign-in, the workspace shell, document library and upload, chats, settings, and the original citation viewer were redesigned around a quiet zinc and off-white system with restrained emerald accents. Existing API calls, authorization, lifecycle behavior, and browser test selectors are unchanged. The production Docker build, both TypeScript checks, 14 unit and regression tests, and the full Chromium and axe workflow at seven viewport widths passed.
 
 The submission can use the verified Docker Compose startup. After preparing the local `.env` and pinned embedding model in [Run G1](#run-g1), set `LLM_PROVIDER=mock` in `.env` for a keyless review and run `docker compose up --build`. This keeps the web UI, API, ingestion worker, PostgreSQL with pgvector, and Caddy together, with a named data volume and a loopback entry point.
 

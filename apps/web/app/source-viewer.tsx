@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Minus, Plus, Quote, X } from "lucide-react";
 import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from "pdfjs-dist";
 import type { Citation } from "../../../packages/shared/src/g1";
 import { pdfUrl } from "./client";
@@ -27,12 +27,31 @@ export default function SourceViewer({ chat, citation, onClose, onUnavailable }:
   }, [modal]);
   const content = <>
     <header className="source-head">
-      <div><h2 id="source-title">Original source</h2><p className="filename">{citation.filename}</p>
-        <p className="metadata">{citation.historical ? "Historical version " : "Version "}{citation.version} · Cited page {citation.page}</p></div>
-      <button ref={close} className="icon-button" onClick={onClose} aria-label="Back to chat"><X size={20} /><span className="source-back">Back to chat</span></button>
+      <div className="source-ident">
+        <span className="source-file-icon" aria-hidden="true"><FileText size={18} /></span>
+        <div className="source-title-block">
+          <h2 id="source-title">Original source</h2>
+          <p className="filename">{citation.filename}</p>
+          <p className="source-meta">
+            <span className={"version-tag" + (citation.historical ? " historical" : "")}>
+              {citation.historical ? "Historical version" : "Version"} {citation.version}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Cited page {citation.page}</span>
+          </p>
+        </div>
+      </div>
+      <button ref={close} className="icon-button source-close" onClick={onClose} aria-label="Back to chat">
+        <X size={18} aria-hidden="true" /><span className="source-back-label" aria-hidden="true">Back to chat</span>
+      </button>
     </header>
     <section className="source-excerpt" tabIndex={0} aria-labelledby="source-excerpt-title">
-      <h3 id="source-excerpt-title">Exact excerpt</h3><blockquote>{citation.quote}</blockquote>
+      <div className="excerpt-head">
+        <h3 id="source-excerpt-title"><Quote size={14} aria-hidden="true" /> Exact excerpt</h3>
+        <span className="excerpt-page">Page {citation.page}</span>
+      </div>
+      <blockquote>{citation.quote}</blockquote>
+      <p className="excerpt-note">Selectable text extracted from the original document.</p>
     </section>
     <PdfPage key={citation.id} chat={chat} citation={citation} onUnavailable={onUnavailable} />
   </>;
@@ -106,19 +125,23 @@ function PdfPage({ chat, citation, onUnavailable }: { chat: string; citation: Ci
   }, [doc, page, width, zoom]);
 
   return <>
-    <div className="pdf-tools" aria-label="Page controls">
-      <button className="icon-button" aria-label="Previous page" disabled={!doc || page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button>
-      <span className="metadata">Page {page}{doc ? ` of ${doc.numPages}` : ""}</span>
-      <button className="icon-button" aria-label="Next page" disabled={!doc || page >= doc.numPages} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button>
-      <span className="grow" />
-      <button className="icon-button" aria-label="Zoom out" disabled={!doc || zoom <= 0.75} onClick={() => setZoom(zoom - 0.25)}><Minus size={16} /></button>
-      <span className="metadata">{zoom * 100}%</span>
-      <button className="icon-button" aria-label="Zoom in" disabled={!doc || zoom >= 2} onClick={() => setZoom(zoom + 0.25)}><Plus size={16} /></button>
+    <div className="pdf-toolbar" role="group" aria-label="Page controls">
+      <div className="pdf-tool-group">
+        <button className="tool-button" aria-label="Previous page" disabled={!doc || page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button>
+        <span className="page-indicator">Page {page}{doc ? <span className="page-total"> of {doc.numPages}</span> : ""}</span>
+        <button className="tool-button" aria-label="Next page" disabled={!doc || page >= doc.numPages} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button>
+      </div>
+      <span className="toolbar-divider" aria-hidden="true" />
+      <div className="pdf-tool-group">
+        <button className="tool-button" aria-label="Zoom out" disabled={!doc || zoom <= 0.75} onClick={() => setZoom(zoom - 0.25)}><Minus size={16} /></button>
+        <span className="zoom-indicator">{Math.round(zoom * 100)}%</span>
+        <button className="tool-button" aria-label="Zoom in" disabled={!doc || zoom >= 2} onClick={() => setZoom(zoom + 0.25)}><Plus size={16} /></button>
+      </div>
     </div>
     <section className="pdf-frame" ref={frame} tabIndex={0} aria-label="Original PDF page">
-      {error ? <div role="alert" className="notice">{error}{" "}
+      {error ? <div role="alert" className="pdf-message error"><span>{error}</span>
         <button className="text-button" onClick={() => { setError(""); setPainted(false); setDoc(null); setRetry(retry + 1); }}>Retry</button></div>
-        : !painted && <p role="status" className="notice">Loading original page…</p>}
+        : !painted && <div role="status" className="pdf-message"><span className="pdf-placeholder" aria-hidden="true" /><span>Loading original page…</span></div>}
       <canvas ref={canvas} hidden={!painted || Boolean(error)} role="img" aria-label={`${citation.filename}, page ${page}`} />
     </section>
   </>;
