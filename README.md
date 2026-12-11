@@ -2,9 +2,9 @@
 
 ViralLens is a private, citation-first document workspace. A user registers, uploads PDFs, asks questions across a fixed set of ready documents, and verifies every supported claim against the exact page in the original file. Replacement and deletion are explicit lifecycle operations: old conversations become read-only, historical citations remain viewable, and deleting a logical document purges its versions, files, index, jobs, and scoped chats.
 
-**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. G4 preparation was accepted on December 11, 2026, and the MIT license is recorded in [LICENSE](LICENSE), subject to the original assignment's terms. The official startup method is the verified Docker Compose workflow. Public deployment is deferred. Remaining owner-only work: record the demo and supply its URL, create the public `Aswnxyz/virallens-document-chat` remote, and explicitly authorize publication. The repository has not been pushed or deployed.
+**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. G4 preparation was accepted on December 11, 2026, and the MIT license is recorded in [LICENSE](LICENSE), subject to the original assignment's terms. The official startup method is the verified Docker Compose workflow. Public deployment is deferred. The submission repository is [Aswnxyz/virallens-document-chat](https://github.com/Aswnxyz/virallens-document-chat).
 
-**Demo.** Pending owner recording. The [demo recording guide](docs/demo-script.md) contains the shot list, synthetic fixtures, narration, and reset steps. For a live recording, use the [Live Groq configuration](#live-groq-configuration) below.
+**Demo.** The 4-minute, 29-second walkthrough shows PDF upload, source-grounded chat, exact-page citations, version replacement, historical conversations, and deletion. It explains why we would defend preserving document versions and binding each citation to its original version and page. This keeps earlier answers verifiable after replacement. [Watch the ViralLens technical demo](https://youtu.be/M43PLuqLonQ).
 
 **Audit basis.** This repository does not contain a separate copy of the original assignment text. Requirements, submission constraints, and acceptance criteria are audited against the approved [product and engineering architecture](docs/architecture.md), the delivery rules in [AGENTS.md](AGENTS.md), and the recorded gate evidence below. The implementation conversation and the approved architecture describe the same product, privacy, lifecycle, and no-paid-service constraints.
 
@@ -174,8 +174,8 @@ The table separates automated evidence from checks that remain untested. It is i
 | Responsive visual design and owner acceptance | Passed | Owner acceptance of `106a703`; Chromium at 1600–320 px |
 | Automated accessibility checks | Passed | Axe zero violations in audited sign-in, library, and source views |
 | Manual Narrator, extended keyboard, native 200% zoom, physical phone keyboard | Untested | Deferred by the owner for the submission deadline |
-| Concise demo of the vertical slice and version/deletion flow | Pending owner recording | [Demo recording guide](docs/demo-script.md) |
-| Public repository, license, and public URL | MIT license selected; public repository and URL pending owner publication | See [licensing](#licensing) and [submission checklist](#submission-checklist) |
+| Concise demo of the application and the hardest engineering decision | Complete | [ViralLens technical demo](https://youtu.be/M43PLuqLonQ) |
+| Public submission repository and license | Public GitHub repository; MIT license | [GitHub repository](https://github.com/Aswnxyz/virallens-document-chat) and [licensing](#licensing) |
 | Reliable zero-cost public deployment | Deferred; assessment only | [Hosting assessment](#zero-cost-public-hosting-assessment) recommends the verified loopback stack |
 
 ## Engineering decisions and trade-offs
@@ -208,7 +208,6 @@ The table separates automated evidence from checks that remain untested. It is i
 - **No database RLS or independent worker internet egress test.** Isolation is enforced through scoped SQL, composite keys, narrow grants, and automated cross-tenant tests.
 - **No public hosting, TLS, backups, monitoring, or multi-instance failover.** The review stack is loopback-only and uses local-development cookie settings when `COOKIE_SECURE=false`.
 - **The mock provider is deterministic and extractive.** It proves the contracts and plumbing, not the quality of a generative model.
-- **The demo video is pending.** The [demo recording guide](docs/demo-script.md) is ready; recording and supplying the URL are owner actions. The MIT license is recorded in [LICENSE](LICENSE).
 
 ## Verification summary
 
@@ -296,8 +295,8 @@ The first rehearsal attempt did not reach readiness because the host shell alrea
 - [x] G4 preparation accepted by the owner.
 - [x] MIT license selected and recorded in [LICENSE](LICENSE), subject to the original assignment's terms.
 - [x] Official startup method documented as the verified Docker Compose workflow.
-- [ ] Owner records the demo video and supplies its URL.
-- [ ] Owner creates the public `Aswnxyz/virallens-document-chat` remote and explicitly authorizes publication.
+- [x] Completed [demo video](https://youtu.be/M43PLuqLonQ) linked in the README.
+- [x] Owner created the public GitHub repository and authorized publication.
 - [ ] Optional and deferred: publish a public URL only after a separate hosting rehearsal.
 
 ## Verification history and gate evidence
