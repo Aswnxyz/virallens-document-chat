@@ -98,7 +98,7 @@ G3 adds repeatable Chromium and axe checks, a labeled retrieval evaluation, a Po
 
 The mock fixtures exercise the real PostgreSQL, pgvector, local embedding, indexing, retrieval, evidence, and citation paths. A deterministic oracle produces the expected response shape from the evidence it received. The mock outcome column measures application contracts. The separate live column measures the sampled Groq responses.
 
-| Scenario | Expected pages found, mock | Expected outcome, mock | Expected outcome, Groq Free before query change |
+| Scenario | Expected pages found, mock | Expected outcome, mock | Expected outcome, final Groq Free run |
 |---|---:|---:|---:|
 | Answerable | 9/9 | 9/9 | 0 sampled |
 | Unanswerable | 0 eligible | 3/3 | 1/1 |
@@ -109,7 +109,7 @@ The mock fixtures exercise the real PostgreSQL, pgvector, local embedding, index
 
 Mock expected-page retrieval was **11/11 answerable questions**, above the 90% target. All 7/7 questions expected to abstain did so without citations. The tests verified **12/12 current citations and 1/1 historical citation** against the original PDF bytes, version, and physical page. Zero of 179 raw candidates were stale or cross-account. Zero of 72 final excerpts were stale, cross-account, or from the hostile fixture. A follow-up recovered the correct current page in 1/1 tests with a deliberately wrong prior assistant claim. The same test demonstrates that an authentic quote can accompany a semantically wrong claim. Provenance validation accepts that shape, and independent semantic evaluation remains necessary.
 
-The separate `groq` readiness run `virallens-g3-7e0f454adbb2` used the real provider before the retrieval query changed. Four of four outcomes passed. Both unsupported or conflicting cases abstained, both supported cases found their expected pages, and 2/2 Groq-generated citations matched the original bytes, version, and physical page. The historical authorization fixture separately passed 1/1. There were zero stale or cross-account candidates among 30 raw candidates and zero stale, cross-account, or hostile excerpts among 13 final excerpts. The final query still needs a live rerun with operator-configured Free-plan credentials.
+**Final live Groq Free-plan verification passed.** The operator reported project `virallens-g3-e0c47e0eee64` using the final retrieval query. The live suite passed **4/4** outcomes, **2/2** answerable retrieval checks, **2/2** current citation checks, and **1/1** historical citation check. Citation checks covered the original PDF, version, and physical page. The suite reported 30 raw candidates and 13 final candidates, with zero cross-tenant leakage, stale candidates, or hostile candidates. The failure list was empty. Readiness took 13.84 seconds. The operator confirmed disposal of the project's containers, networks, and volume. The separate pre-change live run `virallens-g3-7e0f454adbb2` also passed 4/4.
 
 ### Automated, responsive, and accessibility checks
 
@@ -154,7 +154,31 @@ Clean startup passed on `8db4ff9` in project `virallens-g3-c3750724e9ec` with an
 
 The separate cold run `virallens-g3-16ec185e4174` reached keyless readiness after 306.48 seconds. Its PowerShell homepage probe failed on assignment to read-only `$HOME`. The corrected probe passed in the fresh checkout above. Eight host samples near the end of the cold build recorded a low of 594 MiB available and peaks of 20,932 pages read and 58,265 pages written per second. This sampling window did not cover the entire cold build.
 
-The remaining acceptance checks are the live rerun on the final query and manual screen-reader and physical mobile-keyboard verification. Full-scope latency remains a measured limitation on the verification host. G3 remains at its acceptance checkpoint.
+Live Groq verification, automated browser and database checks, benchmarking, and clean startup are complete. Manual screen-reader and physical mobile-keyboard verification remain open. Include a real 200% browser zoom pass in the manual desktop review. Full-scope latency remains a measured limitation on the verification host. G3 remains at its acceptance checkpoint.
+
+### Manual accessibility verification
+
+Start the current checkout in a separate loopback-only project. Use the existing ignored `.env` for database configuration and a fresh PowerShell session. The mock can answer questions about synthetic PDFs for this pass.
+
+```powershell
+$env:APP_PORT = '8094'
+$env:APP_ORIGIN = 'http://127.0.0.1:8094'
+$env:COOKIE_SECURE = 'false'
+$env:LLM_PROVIDER = 'mock'
+$env:GROQ_API_KEY = 'mock-only'
+$env:GROQ_FREE_TIER_CONFIRMED = 'false'
+docker compose --env-file .env --project-name virallens-g3-a11y up --build -d
+```
+
+1. **Desktop screen reader and keyboard.** Open `http://127.0.0.1:8094` in a desktop browser with NVDA or Narrator. Without the mouse, register a synthetic account, upload a two-page synthetic PDF with a known fact, wait for indexing, then ask about that fact. Check the skip link, landmarks, input labels, visible focus, and focus order. Listen for upload, ready or failed indexing, and answer announcements. Check that repeated polling does not repeat the same status. Use a synthetic PDF with no extractable text to exercise the failure path.
+2. **Citation and zoom.** Open a citation with the keyboard. Check that the screen reader identifies the source, version, and page. Tab to the excerpt, page controls, and original PDF region. Scroll the regions with the keyboard, switch PDF pages, and verify that Escape closes the viewer and returns focus to the citation. Replace the PDF and repeat with a citation in the original read-only chat. Set the browser itself to 200% zoom and repeat with a long filename and excerpt. Check that the transcript and controls remain reachable. At 1280 CSS px, check that opening the viewer preserves transcript width and scroll position.
+3. **Physical mobile keyboard.** On an Android phone, use Chrome's USB port forwarding to map device port `8094` to desktop `127.0.0.1:8094`. On the phone open `http://127.0.0.1:8094` so it matches the configured origin. In portrait mode use the on-screen keyboard to sign in, type and submit a question, and confirm that the focused input and send action stay reachable when the keyboard opens. Dismiss the keyboard and open a citation. Verify that the source, excerpt, page controls, PDF, and back action remain reachable without the layout overflowing horizontally. [Chrome DevTools USB port forwarding](https://developer.chrome.com/docs/devtools/remote-debugging/local-server)
+
+Record each check as passed, failed, or untested, with the OS or phone model, browser, screen reader and version, and brief reproduction steps for any failure. When finished, disable USB port forwarding and stop the test project while retaining its volume.
+
+```powershell
+docker compose --env-file .env --project-name virallens-g3-a11y stop
+```
 
 ### Reproduce the checks
 
