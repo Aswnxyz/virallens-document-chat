@@ -2,7 +2,7 @@
 
 Read [docs/architecture.md](docs/architecture.md) before changing the system. It is the approved architecture and release contract. Keep it current with approved decisions. Record actual AI-assisted work and verified mistakes in [AI_USAGE.md](AI_USAGE.md).
 
-- Implement only the approved milestone. G0 and G1 are closed. G2 lifecycle and privacy work is authorized. Stop at the G2 acceptance checkpoint and wait for approval before starting G3.
+- Implement only the approved milestone. G0, G1, and G2 are closed. G3 release verification is authorized. Wait for separate approval before G4, optional features, or deployment work.
 - Use TypeScript, pnpm workspaces, Next.js, Tailwind, Express, PostgreSQL, and pgvector as specified. Keep database, provider, and embedding code server-side. Use pinned dependencies and reproducible model assets.
 - Apply authorization and version predicates to every tenant query. Keep job enqueue and version writes atomic, fence worker publication, and preserve historical citations only through the approved read path. Verify deletion end to end.
 - Use Groq only after an operator verifies the Free plan. Never use the OpenAI API, paid AI services, or a paid fallback. Keep credentials out of output, fixtures, logs, tracked files, and build arguments. Run mocked provider tests by default.

@@ -37,6 +37,10 @@
 !tests/g1/smoke.ts
 !tests/g2/
 !tests/g2/*.ts
+!tests/g3/
+!tests/g3/http.ts
+!tests/g3/evaluation.ts
+!tests/g3/benchmark.ts
 !infra/
 !infra/g1/
 !infra/g1/Dockerfile

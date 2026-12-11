@@ -64,14 +64,14 @@ function PdfPage({ chat, citation, onUnavailable }: { chat: string; citation: Ci
     let job: PDFDocumentLoadingTask | undefined;
     async function load() {
       const [pdf, response] = await Promise.all([
-        import("pdfjs-dist"),
+        import("pdfjs-dist/legacy/build/pdf.mjs"),
         fetch(pdfUrl(chat, citation.id), { signal: controller.signal }),
       ]);
       if (response.status === 404) { if (!controller.signal.aborted) onUnavailable(); return; }
       if (!response.ok) throw new Error();
       const bytes = await response.arrayBuffer();
       if (controller.signal.aborted) return;
-      pdf.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
+      pdf.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
       job = pdf.getDocument({ data: bytes, enableXfa: false, useWasm: false });
       const document = await job.promise;
       if (!controller.signal.aborted) setDoc(document);

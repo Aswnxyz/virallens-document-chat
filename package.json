@@ -16,5 +16,9 @@
     "g1:test": "node --test --test-isolation=none tests/g1/g1.test.ts",
     "g1:typecheck": "node apps/web/node_modules/typescript/bin/tsc -p tsconfig.g1.json && node apps/web/node_modules/typescript/bin/tsc -p apps/web/tsconfig.json",
     "g2:test": "node --test --test-isolation=none tests/g1/g1.test.ts tests/g2/provider.test.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.11.1",
+    "@playwright/test": "1.57.0"
   }
 }
