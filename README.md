@@ -2,15 +2,15 @@
 
 ViralLens is a private, citation-first document workspace. A user registers, uploads PDFs, asks questions across a fixed set of ready documents, and verifies every supported claim against the exact page in the original file. Replacement and deletion are explicit lifecycle operations: old conversations become read-only, historical citations remain viewable, and deleting a logical document purges its versions, files, index, jobs, and scoped chats.
 
-**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. The G4 clean-reviewer rehearsal passed on commit `55f66b8`; remaining work is owner-only: license selection, demo recording, remote creation, and explicit push approval. The repository has not been pushed or deployed. The supported review path is a loopback-only Docker Compose stack in offline mock mode.
+**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. G4 preparation was accepted on December 11, 2026, and the MIT license is recorded in [LICENSE](LICENSE), subject to the original assignment's terms. The official startup method is the verified Docker Compose workflow. Public deployment is deferred. Remaining owner-only work: record the demo and supply its URL, create the public `Aswnxyz/virallens-document-chat` remote, and explicitly authorize publication. The repository has not been pushed or deployed.
 
-**Demo.** Pending owner recording. The [demo recording guide](docs/demo-script.md) contains the shot list, synthetic fixtures, narration, and reset steps.
+**Demo.** Pending owner recording. The [demo recording guide](docs/demo-script.md) contains the shot list, synthetic fixtures, narration, and reset steps. For a live recording, use the [Live Groq configuration](#live-groq-configuration) below.
 
 **Audit basis.** This repository does not contain a separate copy of the original assignment text. Requirements, submission constraints, and acceptance criteria are audited against the approved [product and engineering architecture](docs/architecture.md), the delivery rules in [AGENTS.md](AGENTS.md), and the recorded gate evidence below. The implementation conversation and the approved architecture describe the same product, privacy, lifecycle, and no-paid-service constraints.
 
 ## Reviewer quickstart: offline mock mode
 
-This is the recommended path for an assessor who wants to see the complete workflow without a Groq account. The mock provider is deterministic and extractive: it exercises authentication, PostgreSQL, pgvector, local MiniLM embeddings, indexing, retrieval, citation validation, versioning, and deletion, but it does not call an external model. The `mock` label appears in the UI and `/health/ready`.
+This is the official startup method for the submission and the recommended path for an assessor who wants to see the complete workflow without a Groq account. The mock provider is deterministic and extractive: it exercises authentication, PostgreSQL, pgvector, local MiniLM embeddings, indexing, retrieval, citation validation, versioning, and deletion, but it does not call an external model. The `mock` label appears in the UI and `/health/ready`.
 
 ### Prerequisites
 
@@ -24,7 +24,7 @@ This is the recommended path for an assessor who wants to see the complete workf
 From the repository root:
 
 ```sh
-git clone <repository-url> virallens
+git clone https://github.com/Aswnxyz/virallens-document-chat.git virallens
 cd virallens
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 corepack prepare pnpm@12.21.0 --activate
@@ -80,22 +80,21 @@ If port `8080` is occupied, change both `APP_PORT` and `APP_ORIGIN` in `.env` to
 
 The application never requires a paid service and has no OpenAI API fallback. Live answers are enabled only after an operator verifies the Groq Free plan, model access, limits, and data controls. The tested model is `openai/gpt-oss-20b`; limits are subject to the operator's Groq account.
 
-Do not commit a key. Put the key only in the ignored `.env` file or a process-only secret. A minimal live `.env` override is:
-
-```dotenv
-LLM_PROVIDER=groq
-GROQ_MODEL=openai/gpt-oss-20b
-GROQ_FREE_TIER_CONFIRMED=true
-GROQ_API_KEY=<operator-supplied-key>
-```
-
-Then rebuild or recreate the API with `docker compose up --build -d`. Readiness must report `provider: "groq"` before testing. With an empty key, `GROQ_FREE_TIER_CONFIRMED=false`, or an unverified account, the API starts with live answers disabled and exposes a useful setup error rather than silently making a different request.
-
-For a one-off PowerShell session that keeps the key out of the file and out of command history:
+Complete the quickstart setup through `corepack pnpm run g0:model` so `.env`, the dependencies, and the local model exist. Do not commit a key. Then run the following in a fresh PowerShell window. It clears inherited Compose overrides, starts the loopback stack on `8080` in Groq mode, prompts for the key without echoing it, and removes the key from the shell after Compose has created the API container:
 
 ```powershell
+$composeNames = @(
+  'APP_PORT','APP_ORIGIN','COOKIE_SECURE','LLM_PROVIDER','GROQ_API_KEY','GROQ_MODEL','GROQ_FREE_TIER_CONFIRMED',
+  'POSTGRES_DB','POSTGRES_USER','POSTGRES_PASSWORD','MIGRATION_DATABASE_URL','API_DATABASE_URL','WORKER_DATABASE_URL'
+)
+$composeNames | ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
+
+$env:APP_PORT = '8080'
+$env:APP_ORIGIN = 'http://127.0.0.1:8080'
 $env:LLM_PROVIDER = 'groq'
+$env:GROQ_MODEL = 'openai/gpt-oss-20b'
 $env:GROQ_FREE_TIER_CONFIRMED = 'true'
+
 $secure = Read-Host 'Groq API key' -AsSecureString
 $env:GROQ_API_KEY = [System.Net.NetworkCredential]::new('', $secure).Password
 try {
@@ -104,9 +103,19 @@ try {
     Remove-Item Env:GROQ_API_KEY -ErrorAction SilentlyContinue
     $secure.Dispose()
 }
+
+(Invoke-RestMethod http://127.0.0.1:8080/health/ready) | ConvertTo-Json -Compress
 ```
 
-The running API container keeps the environment supplied at creation; a later recreation requires the key again. The verified live runs used synthetic PDFs only. Provider responses are strict JSON, checked for source membership and exact quote containment before persistence. Groq may retain request data for reliability and abuse monitoring for up to 30 days, subject to legal exceptions; original PDFs and embeddings remain local. See [Groq model permissions](https://console.groq.com/docs/model-permissions) and [rate limits](https://console.groq.com/docs/rate-limits).
+Readiness must report:
+
+```text
+{"status":"ready","provider":"groq"}
+```
+
+Open `http://127.0.0.1:8080`; the account status should show **Groq connected**. With an empty key, `GROQ_FREE_TIER_CONFIRMED=false`, or an unverified account, the API starts with live answers disabled and exposes a useful setup error rather than silently making a different request. For a clean recording, stop and remove the local volume with `docker compose down -v` before running the block. This deletes only this project's local accounts, PDFs, versions, and chats.
+
+The running API container keeps the environment supplied at creation; after `docker compose down`, set the key again for the next start. Stop with `docker compose down` after recording so the credential is not retained in a container. The verified live runs used synthetic PDFs only. Provider responses are strict JSON, checked for source membership and exact quote containment before persistence. Groq may retain request data for reliability and abuse monitoring for up to 30 days, subject to legal exceptions; original PDFs and embeddings remain local. See [Groq model permissions](https://console.groq.com/docs/model-permissions) and [rate limits](https://console.groq.com/docs/rate-limits).
 
 ## Architecture
 
@@ -166,8 +175,8 @@ The table separates automated evidence from checks that remain untested. It is i
 | Automated accessibility checks | Passed | Axe zero violations in audited sign-in, library, and source views |
 | Manual Narrator, extended keyboard, native 200% zoom, physical phone keyboard | Untested | Deferred by the owner for the submission deadline |
 | Concise demo of the vertical slice and version/deletion flow | Pending owner recording | [Demo recording guide](docs/demo-script.md) |
-| Public repository, license, and public URL | Pending owner decision | See [licensing](#licensing) and [submission actions](#submission-checklist) |
-| Reliable zero-cost public deployment | Not deployed; assessment only | [Hosting assessment](#zero-cost-public-hosting-assessment) recommends local review |
+| Public repository, license, and public URL | MIT license selected; public repository and URL pending owner publication | See [licensing](#licensing) and [submission checklist](#submission-checklist) |
+| Reliable zero-cost public deployment | Deferred; assessment only | [Hosting assessment](#zero-cost-public-hosting-assessment) recommends the verified loopback stack |
 
 ## Engineering decisions and trade-offs
 
@@ -199,7 +208,7 @@ The table separates automated evidence from checks that remain untested. It is i
 - **No database RLS or independent worker internet egress test.** Isolation is enforced through scoped SQL, composite keys, narrow grants, and automated cross-tenant tests.
 - **No public hosting, TLS, backups, monitoring, or multi-instance failover.** The review stack is loopback-only and uses local-development cookie settings when `COOKIE_SECURE=false`.
 - **The mock provider is deterministic and extractive.** It proves the contracts and plumbing, not the quality of a generative model.
-- **Demo video and license are not yet recorded or selected.** The [demo recording guide](docs/demo-script.md) is ready; the recording and license choice are owner actions, not implementation gaps.
+- **The demo video is pending.** The [demo recording guide](docs/demo-script.md) is ready; recording and supplying the URL are owner actions. The MIT license is recorded in [LICENSE](LICENSE).
 
 ## Verification summary
 
@@ -231,33 +240,32 @@ docs/                     approved architecture and demo guide
 scripts/                  reproducible verification and model setup
 compose.yaml              loopback-bound reviewer stack
 .env.example              local-only template; no real key
+LICENSE                   MIT license and copyright attribution
 ```
 
 - `.env`, `.env.*`, `.models/`, `artifacts/`, `tmp/`, `node_modules/`, `.next/`, test reports, and logs are ignored.
 - The repository tracks no PDFs, ONNX weights, private keys, credentials, or customer data. The embedding model is downloaded at setup and verified by SHA-256.
 - The lockfile is committed and dependencies are pinned. The Docker image is built from the lockfile with `pnpm install --frozen-lockfile`.
-- A secret-pattern scan of the full Git history found no `gsk_`-style key and no match for the local sensitive environment values. See the G4 entry in [AI_USAGE.md](AI_USAGE.md) for the audit method and result.
+- The final full-history scan covers the authentication and release commits and found no Groq/OpenAI key pattern, private-key block, tracked environment file, PDF, model binary, or local sensitive value. See the G4 entries in [AI_USAGE.md](AI_USAGE.md) for the audit method and result.
 - The stack has no host-published database or application service ports beyond the loopback proxy. Production use would still require database password rotation, `COOKIE_SECURE=true`, HTTPS, backups, and monitoring.
 
 ## Licensing
 
-**No `LICENSE` file is currently present.** As tracked, the repository is all rights reserved. Before public GitHub publication, the owner must make an explicit licensing decision:
+ViralLens is released under the [MIT License](LICENSE).
 
-- **MIT** if the code is intended to be freely reusable with attribution, or
-- **Apache-2.0** if a patent grant and more formal contribution terms are desired, or
-- **No license / all rights reserved** if the repository is for assessment viewing only.
+Copyright (c) 2026 Aswnxyz.
 
-The owner is the copyright holder recorded in Git. Third-party packages remain under their own licenses; the MiniLM weights are downloaded from Hugging Face and are not redistributed by this repository. This is the only legal action that cannot be inferred from the implementation.
+The MIT license applies to the original code in this repository, subject to the original assignment's terms and any third-party licenses. Third-party packages remain under their own licenses; the MiniLM weights are downloaded from Hugging Face and are not redistributed by this repository.
 
 ## Zero-cost public hosting assessment
 
-A reliable zero-cost public deployment **is not feasible within this submission window without adding unverified operational work**. The local loopback stack is the supported submission path.
+Public deployment is **deferred by the owner**. A reliable zero-cost public deployment is not feasible within this submission window without adding unverified operational work. The local loopback stack is the supported submission path and the official startup method.
 
 - Oracle Cloud Always Free Ampere A1 is the closest theoretical host for the Compose stack. As of December 2026, Oracle lists 2 OCPUs and 12 GB of memory for Always Free tenancies. Using it would require account availability, an ARM64 build and media check for PDF.js and ONNX, a public HTTPS domain, secure cookies, backups, monitoring, and a new security review. Capacity and idle reclamation are not guaranteed. [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 - Render's free web services spin down after inactivity, cannot attach a persistent disk, and its free PostgreSQL instance expires after 30 days with a 14-day grace period. That is not a safe match for durable PDFs, versions, and citations. [Render free instance limits](https://render.com/docs/free)
 - No paid service or paid fallback is used. Public hosting was assessed only; no Oracle account, public URL, or charge was created. Oracle signup normally requires card verification even for Always Free resources.
 
-If a public URL is mandatory after submission, treat the Oracle Free path as a separate deployment project with its own rehearsal. Do not delay the repository submission for it.
+If a public URL becomes required later, treat the Oracle Free path as a separate deployment project with its own rehearsal. Do not delay the repository submission for it.
 
 ## G4 reviewer rehearsal
 
@@ -285,10 +293,12 @@ The first rehearsal attempt did not reach readiness because the host shell alrea
 - [x] Repository hygiene, secret scan, and binary scan completed.
 - [x] Fresh reviewer startup rehearsed from a clean checkout.
 - [x] Existing verification evidence preserved.
-- [ ] Owner chooses a license or explicitly confirms all rights reserved.
+- [x] G4 preparation accepted by the owner.
+- [x] MIT license selected and recorded in [LICENSE](LICENSE), subject to the original assignment's terms.
+- [x] Official startup method documented as the verified Docker Compose workflow.
 - [ ] Owner records the demo video and supplies its URL.
-- [ ] Owner confirms the public repository name, creates the remote, and authorizes the push.
-- [ ] Optional: publish a public URL only after a separate hosting rehearsal.
+- [ ] Owner creates the public `Aswnxyz/virallens-document-chat` remote and explicitly authorizes publication.
+- [ ] Optional and deferred: publish a public URL only after a separate hosting rehearsal.
 
 ## Verification history and gate evidence
 

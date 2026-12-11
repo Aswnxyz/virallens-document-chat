@@ -1,6 +1,6 @@
 # Demo recording guide
 
-Record a two-to-three minute walkthrough of the complete vertical slice: sign-up, private upload, indexed question answering, exact-page citation, version replacement, read-only history, and deletion. Use the offline mock provider. It exercises the real database, pgvector retrieval, local embeddings, parser, worker, and citation file route without sending data to an external model.
+Record a two-to-three minute walkthrough of the complete vertical slice: sign-up, private upload, indexed question answering, exact-page citation, version replacement, read-only history, and deletion. The default path uses the offline mock provider. It exercises the real database, pgvector retrieval, local embeddings, parser, worker, and citation file route without sending data to an external model. A live Groq option is documented below.
 
 The recorded interface is the owner-accepted build at `106a703`.
 
@@ -19,6 +19,12 @@ Both files are written under the ignored `artifacts/` directory. They contain no
 4. Rehearse once, then reset the stack with `docker compose down -v` and `docker compose up --build -d` so the recording starts empty. The reset deletes only that Compose project's local accounts, PDFs, versions, and chats.
 5. Register with a neutral address such as `demo@example.test` and a password of at least 8 characters. Do not show a real credential, `.env`, API key, terminal history, or personal file path.
 6. Confirm the page shows **Offline mock mode** before recording an answer.
+
+## Live Groq recording option
+
+To record with the real provider, start the app with the exact [Live Groq configuration](../README.md#live-groq-configuration) and verify `{"status":"ready","provider":"groq"}`. The account status shows **Groq connected** instead of the mock chip. Replace the mock narration with: "This review uses the verified Groq Free plan. Original PDFs and embeddings stay local; only the question and selected evidence are sent."
+
+Groq Free-plan rate limits can make a turn fail. Rehearse once, keep the key and terminal out of frame, and use the same synthetic PDFs, questions, citation, replacement, read-only history, and deletion steps.
 
 ## Narration and shot list
 
@@ -42,7 +48,7 @@ If the recording platform has a hard three-minute limit, shorten the account cre
 
 ## What to demonstrate
 
-- [ ] Readiness reports `ready` with `provider: mock`.
+- [ ] Readiness reports `ready` with `provider: mock` for the default path, or `provider: groq` for the live option.
 - [ ] Private upload reaches **Ready** without a page reload.
 - [ ] The answer includes **31** and a **Page 2** citation.
 - [ ] The citation shows the exact excerpt and the rendered original page.
