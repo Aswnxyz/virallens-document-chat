@@ -83,23 +83,28 @@ try {
   const app=conversations(timed,encoder,llm);
   const baseCpu=await cgroup("cpu.stat");
   const loadPdf=fixturePdf(Array.from({length:200},(_,i)=>
-    `Synthetic ingestion page ${i+1}. `+"Canonical orchid inspection log sample values for this workload. ".repeat(45)),9*1024*1024);
+    `Synthetic ingestion page ${i+1}. `+"Canonical orchid inspection log sample values for this workload. ".repeat(80)),8*1024*1024);
   assert.ok(loadPdf.length<10*1024*1024);
+  async function activeUploads(uploads:{id:string}[]) {
+    const states=await Promise.all(uploads.map(async upload=>
+      (await ingester.call("/documents/"+upload.id)).json()));
+    return states.map(item=>item.state==="pending" && item.status!=="Queued");
+  }
   for(const depth of [1,5,20]){
     const chat=await app.create(user.owner.id,docs.slice(0,depth));
     await app.answer(user.owner.id,chat.id,randomUUID(),question);
     for(let i=0;i<3;i++) await app.answer(user.owner.id,chat.id,randomUUID(),question);
     for(const concurrent of [false,true]){
-      let upload: {id:string;version:string}|undefined;
+      const uploads:{id:string}[]=[];
       if(concurrent){
-        upload=await ingester.upload("synthetic-near-limit.pdf",loadPdf);
+        for(let i=0;i<3;i++) uploads.push(await ingester.upload(`synthetic-near-limit-${i+1}.pdf`,loadPdf));
         const deadline=Date.now()+35_000;
-        while(Date.now()<deadline){
-          const item=await (await ingester.call("/documents/"+upload.id)).json();
-          if(item.state==="pending" && item.status!=="Queued") break;
-          if(item.state!=="pending") throw new Error("Ingestion ended before concurrent measurements");
-          await delay(80);
+        let started=false;
+        while(Date.now()<deadline && !started){
+          started=(await activeUploads(uploads)).some(Boolean);
+          if(!started) await delay(80);
         }
+        assert.ok(started,"Wait for active indexing before concurrent measurements");
       }
       console.log(`G3 PERF sample start ${new Date().toISOString()} documents=${depth} concurrent=${concurrent}`);
       const wall:number[]=[];
@@ -108,14 +113,14 @@ try {
       const sqlOffset=sql.length;
       let overlap=0;
       for(let trial=0;trial<batch;trial++){
-        const before=upload ? await (await ingester.call("/documents/"+upload.id)).json() : null;
+        const before=concurrent ? await activeUploads(uploads) : [];
         const turnSqlOffset=sql.length;
         const start=performance.now();
         await app.answer(user.owner.id,chat.id,randomUUID(),question+" Sample "+trial+".");
         wall.push(performance.now()-start);
-        if(upload && before?.state==="pending" && before.status!=="Queued"){
-          const after=await (await ingester.call("/documents/"+upload.id)).json();
-          if(after.state==="pending") {
+        if(before.some(Boolean)) {
+          const after=await activeUploads(uploads);
+          if(before.some((active,index)=>active && after[index])) {
             overlap++;
             overlapWall.push(wall[wall.length-1]);
             overlapSql.push(...sql.slice(turnSqlOffset));
@@ -127,15 +132,17 @@ try {
         overlappingTurnMs:overlap ? rank(overlapWall) : null, overlappingSqlMs:overlap ? rank(overlapSql) : null,
         endedUtc:new Date().toISOString(),
         fixtureCgroupCurrentBytes:await cgroup("memory.current")}));
-      if(upload){
+      if(concurrent){
         assert.ok(overlap>0,"Concurrent ingestion must overlap at least one complete measured turn");
-        await ingester.index(upload.id);
-        await ingester.call("/documents/"+upload.id,"DELETE",null,204);
+        for(const upload of uploads) {
+          await ingester.index(upload.id);
+          await ingester.call("/documents/"+upload.id,"DELETE",null,204);
+        }
       }
     }
   }
   console.log(JSON.stringify({kind:"workload",chunksPerVersion:rowsPerVersion,versions:20,queriesPerWarmTurn:2,measuredTurnsPerCell:batch,
-    ingestionPdfBytes:loadPdf.length,ingestionPages:200,cgroupCpuStart:baseCpu,cgroupCpuEnd:await cgroup("cpu.stat"),
+    ingestionPdfBytes:loadPdf.length,ingestionPages:200,ingestionPdfsPerConcurrentCell:3,cgroupCpuStart:baseCpu,cgroupCpuEnd:await cgroup("cpu.stat"),
     cgroupPeakBytes:await cgroup("memory.peak")}));
   assert.ok(retrievalPlanInput);
   const explained=await api.query("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "+retrievalPlanInput.query,retrievalPlanInput.args);

@@ -31,7 +31,9 @@ export default function SourceViewer({ chat, citation, onClose, onUnavailable }:
         <p className="metadata">{citation.historical ? "Historical version " : "Version "}{citation.version} · Cited page {citation.page}</p></div>
       <button ref={close} className="icon-button" onClick={onClose} aria-label="Back to chat"><X size={20} /><span className="source-back">Back to chat</span></button>
     </header>
-    <div className="source-excerpt"><h3>Exact excerpt</h3><blockquote>{citation.quote}</blockquote></div>
+    <section className="source-excerpt" tabIndex={0} aria-labelledby="source-excerpt-title">
+      <h3 id="source-excerpt-title">Exact excerpt</h3><blockquote>{citation.quote}</blockquote>
+    </section>
     <PdfPage key={citation.id} chat={chat} citation={citation} onUnavailable={onUnavailable} />
   </>;
   return modal
@@ -42,7 +44,7 @@ export default function SourceViewer({ chat, citation, onClose, onUnavailable }:
 }
 
 function PdfPage({ chat, citation, onUnavailable }: { chat: string; citation: Citation; onUnavailable: () => void }) {
-  const frame = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(citation.page);
@@ -113,11 +115,11 @@ function PdfPage({ chat, citation, onUnavailable }: { chat: string; citation: Ci
       <span className="metadata">{zoom * 100}%</span>
       <button className="icon-button" aria-label="Zoom in" disabled={!doc || zoom >= 2} onClick={() => setZoom(zoom + 0.25)}><Plus size={16} /></button>
     </div>
-    <div className="pdf-frame" ref={frame}>
+    <section className="pdf-frame" ref={frame} tabIndex={0} aria-label="Original PDF page">
       {error ? <div role="alert" className="notice">{error}{" "}
         <button className="text-button" onClick={() => { setError(""); setPainted(false); setDoc(null); setRetry(retry + 1); }}>Retry</button></div>
         : !painted && <p role="status" className="notice">Loading original page…</p>}
       <canvas ref={canvas} hidden={!painted || Boolean(error)} role="img" aria-label={`${citation.filename}, page ${page}`} />
-    </div>
+    </section>
   </>;
 }

@@ -109,6 +109,11 @@ test("browser workflow preserves citation lineage, tenant isolation, and deletio
       const after=await transcript.evaluate(node=>({width:node.clientWidth,scroll:node.scrollTop}));
       expect(after).toEqual(before);
       await audit(page,"source overlay at 1280");
+      await page.getByRole("button",{name:"Back to chat"}).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("region",{name:"Exact excerpt"})).toBeFocused();
+      for(let i=0;i<4;i++) await page.keyboard.press("Tab");
+      await expect(page.getByRole("region",{name:"Original PDF page"})).toBeFocused();
     }
     if(width===320) {
       await page.emulateMedia({reducedMotion:"reduce"});

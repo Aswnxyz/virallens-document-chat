@@ -109,7 +109,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verif
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-clean-checkout.ps1 -Port 8098
 ```
 
-Each run uses a generated Docker project, private database volume, and synthetic data. It removes its own containers, networks, and volume on exit. Clean checkout clones committed `HEAD`, copies the pinned local model assets, builds from scratch and checks keyless readiness. The existing inspection stack and its volume stay in place. Benchmark resource samples are written to the ignored `artifacts/g3/` directory. Summarize the run's actual `-stats.jsonl` path with `node tests/g3/summarize-stats.ts <path>`.
+Each run uses a generated Docker project, private database volume, and synthetic data. It removes its own containers, networks, and volume on exit. Clean checkout fetches committed `HEAD` from a local Git bundle into a fresh repository, copies the pinned local model assets, builds from scratch and checks keyless readiness. The existing inspection stack and its volume stay in place. Benchmark resource samples are written to the ignored `artifacts/g3/` directory. Summarize the run's actual `-stats.jsonl` path with `node tests/g3/summarize-stats.ts <path>`.
 
 Run the separate live smoke only from a PowerShell process already configured with an operator-confirmed Groq Free plan. The runner verifies readiness in `groq` mode, asserts that the real provider is selected, and uses synthetic PDFs. Clear the process credentials when finished.
 
