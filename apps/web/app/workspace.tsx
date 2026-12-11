@@ -473,7 +473,7 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
                     {!!doc.textlessCount && <span className="doc-note">{doc.textlessCount} {doc.textlessCount === 1 ? "page" : "pages"} without searchable text</span>}
                   </div>
                   <span className={"status " + doc.state}>
-                    {doc.state === "ready" ? <CheckCircle2 size={14} aria-hidden="true" /> : doc.state === "failed" ? <CircleAlert size={14} aria-hidden="true" /> : <LoaderCircle className="spin" size={14} aria-hidden="true" />}
+                    {doc.state === "ready" ? <CheckCircle2 size={14} aria-hidden="true" /> : doc.state === "failed" ? <CircleAlert size={14} aria-hidden="true" /> : doc.state === "pending" ? <LoaderCircle className="spin" size={14} aria-hidden="true" /> : <History size={14} aria-hidden="true" />}
                     {doc.status}
                   </span>
                   <time dateTime={doc.updatedAt} className="doc-date">{formatDate(doc.updatedAt)}</time>

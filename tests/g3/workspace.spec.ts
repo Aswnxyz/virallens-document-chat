@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { fixturePdf } from "../g2/fixtures.ts";
 import type { Turn } from "../../packages/shared/src/g1.ts";
@@ -71,8 +71,20 @@ test("browser workflow preserves citation lineage, tenant isolation, and deletio
   await page.getByRole("button",{name:"Manage orchid-fixture"}).click();
   await page.locator("#replacement-pdf").setInputFiles({name:"orchid-fixture.pdf",mimeType:"application/pdf",buffer:newPdf});
   await page.getByRole("button",{name:"Replace PDF",exact:true}).click();
-  await expect(page.locator(".version-history li").first()).toContainText("Ready");
   await expect(page.locator(".version-history li")).toHaveCount(2);
+  await expect(page.locator(".version-history li").first().locator(".status.ready")).toHaveText("Ready");
+  const superseded=page.locator(".version-history li").filter({hasText:"Superseded"});
+  await expect(superseded.locator(".status.superseded")).toHaveCount(1);
+  await expect(superseded.locator(".spin")).toHaveCount(0);
+  await expect(superseded.locator("svg.lucide-history")).toHaveCount(1);
+  let versionRequests=0;
+  const countVersionRequest=(request:Request) => {
+    if(request.method()==="GET" && new URL(request.url()).pathname.endsWith("/versions")) versionRequests++;
+  };
+  page.on("request",countVersionRequest);
+  await page.waitForTimeout(3_000);
+  page.off("request",countVersionRequest);
+  expect(versionRequests,"superseded versions must not poll").toBe(0);
   await page.getByRole("button",{name:"Close",exact:true}).click();
   await openNew(page);
   const second=await ask(page,"How many Orchid specimens were counted?");

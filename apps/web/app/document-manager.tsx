@@ -14,6 +14,11 @@ const formatDate = (iso: string) =>
 const formatSize = (bytes: number) => bytes >= 1_048_576
   ? `${(bytes / 1_048_576).toFixed(1)} MiB`
   : `${Math.max(1, Math.ceil(bytes / 1024))} KiB`;
+const stateIcon = (state: DocumentVersion["state"], size: number) =>
+  state === "ready" ? <CheckCircle2 size={size} aria-hidden="true" />
+    : state === "failed" ? <CircleAlert size={size} aria-hidden="true" />
+      : state === "pending" ? <LoaderCircle className="spin" size={size} aria-hidden="true" />
+        : <History size={size} aria-hidden="true" />;
 
 export default function DocumentManager({ document, onClose, onChange, onDeleted }: {
   document: DocumentSummary; onClose: () => void; onChange: () => void; onDeleted: () => void;
@@ -128,7 +133,7 @@ export default function DocumentManager({ document, onClose, onChange, onDeleted
         <div className="manager-summary">
           <div><span className="summary-label">Current version</span><strong>Version {latest.number}</strong></div>
           <span className={"status " + latest.state}>
-            {latest.state === "ready" ? <CheckCircle2 size={14} aria-hidden="true" /> : latest.state === "failed" ? <CircleAlert size={14} aria-hidden="true" /> : <LoaderCircle className="spin" size={14} aria-hidden="true" />}
+            {stateIcon(latest.state, 14)}
             {latest.status}
           </span>
           <div className="summary-meta"><span>{latest.pageCount ? `${latest.pageCount} pages` : "Pages pending"}</span><span>{formatSize(latest.byteCount)}</span><span>{formatDate(latest.createdAt)}</span></div>
@@ -165,7 +170,7 @@ export default function DocumentManager({ document, onClose, onChange, onDeleted
             {versions.map((version) => <li key={version.versionId}>
               <div className="version-row">
                 <div className="version-name"><strong>Version {version.number}{version.current ? " · Current" : ""}</strong>
-                  <span className={"status " + version.state}>{version.state === "ready" ? <CheckCircle2 size={13} aria-hidden="true" /> : version.state === "failed" ? <CircleAlert size={13} aria-hidden="true" /> : <LoaderCircle className="spin" size={13} aria-hidden="true" />}{version.status}</span></div>
+                  <span className={"status " + version.state}>{stateIcon(version.state, 13)}{version.status}</span></div>
                 <p className="metadata">{version.filename} · {formatDate(version.createdAt)}{version.pageCount ? " · " + version.pageCount + " pages" : ""}</p>
                 {version.errorCode && <p className="error-text">{errorMessage(version.errorCode)}</p>}
                 <div className="version-actions">
