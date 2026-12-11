@@ -92,7 +92,69 @@ Docker project `virallens-g2-7be8372582d8` passed the G1 regression smoke and th
 
 ## G3 release verification
 
-G3 adds repeatable Chromium and axe checks, a labeled retrieval evaluation, a PostgreSQL benchmark, and a clean Compose startup rehearsal. Chromium 143 exposed a missing `Map.prototype.getOrInsertComputed` in the modern PDF.js build. The citation viewer now loads the pinned library's bundled compatibility build and matching worker. The browser rerun rendered the original physical page. The retrieval query now materializes the query inputs and eligible tenant/version scope once and fetches full excerpt text after choosing the top candidates. Exact cosine distance, lexical rank, the 20-candidate limits, citation provenance, and authorization predicates are preserved. G3 adds no migrations.
+G3 adds repeatable Chromium and axe checks, a labeled retrieval evaluation, a PostgreSQL benchmark, and a clean Compose startup rehearsal. Chromium 143 exposed a missing `Map.prototype.getOrInsertComputed` in the modern PDF.js build. The citation viewer now loads the pinned library's bundled compatibility build and matching worker. The longer-excerpt fixture also exposed a keyboard access issue. The excerpt and rendered PDF now have independently labeled keyboard-scrollable regions. The retrieval query now materializes the query inputs and eligible tenant/version scope once and fetches full excerpt text after choosing the top candidates. Exact cosine distance, lexical rank, the 20-candidate limits, citation provenance, and authorization predicates are preserved. G3 adds no migrations.
+
+### Retrieval and answer evidence
+
+The mock fixtures exercise the real PostgreSQL, pgvector, local embedding, indexing, retrieval, evidence, and citation paths. A deterministic oracle produces the expected response shape from the evidence it received. The mock outcome column measures application contracts. The separate live column measures the sampled Groq responses.
+
+| Scenario | Expected pages found, mock | Expected outcome, mock | Expected outcome, Groq Free before query change |
+|---|---:|---:|---:|
+| Answerable | 9/9 | 9/9 | 0 sampled |
+| Unanswerable | 0 eligible | 3/3 | 1/1 |
+| Conflicting | 2/2 | 2/2 | 1/1 |
+| Misleading | 1/1 | 2/2 | 1/1 |
+| Stale-version | 1/1 | 2/2 | 1/1 |
+| Total | 13/13 eligible | 18/18 | 4/4 |
+
+Mock expected-page retrieval was **11/11 answerable questions**, above the 90% target. All 7/7 questions expected to abstain did so without citations. The tests verified **12/12 current citations and 1/1 historical citation** against the original PDF bytes, version, and physical page. Zero of 179 raw candidates were stale or cross-account. Zero of 72 final excerpts were stale, cross-account, or from the hostile fixture. A follow-up recovered the correct current page in 1/1 tests with a deliberately wrong prior assistant claim. The same test demonstrates that an authentic quote can accompany a semantically wrong claim. Provenance validation accepts that shape, and independent semantic evaluation remains necessary.
+
+The separate `groq` readiness run `virallens-g3-7e0f454adbb2` used the real provider before the retrieval query changed. Four of four outcomes passed. Both unsupported or conflicting cases abstained, both supported cases found their expected pages, and 2/2 Groq-generated citations matched the original bytes, version, and physical page. The historical authorization fixture separately passed 1/1. There were zero stale or cross-account candidates among 30 raw candidates and zero stale, cross-account, or hostile excerpts among 13 final excerpts. The final query still needs a live rerun with operator-configured Free-plan credentials.
+
+### Automated, responsive, and accessibility checks
+
+- The local compatibility checks passed 7/7 G0 tests and 14/14 G1/G2 unit and regression tests. Both TypeScript checks passed. Isolated mock project `virallens-g3-a222c4009c26` passed the G1 HTTP smoke, the G2 HTTP lifecycle checks, and all five G2 PostgreSQL transaction groups against a real database. The lifecycle checks included purge, version cutover and indexing races, permissions, queue fencing and quotas.
+- Chromium 143 passed 1/1 browser workflow test covering sign-up, private PDF upload and indexing, question and follow-up, replacement, original and historical citation rendering, foreign-user isolation, failed indexing, and deletion. After deletion it verified 404s for both citation URLs and both conversations.
+- The same workflow checked the source viewer at 1600, 1440, 1280, 1024, 640, 390, and 320 CSS px. It checked stable transcript geometry and scroll position at 1280, Escape and focus restoration at every width, Tab access to both scrolling regions, a long filename at 320, reduced-motion emulation, and PDF page and zoom controls. Axe found zero violations in four checked views (sign-in, library, and the source viewer at 1280 and 320).
+- Native screen-reader speech, a physical phone keyboard, and other browser engines remain untested. The axe and keyboard findings cover the audited Chromium states.
+
+### Performance workload
+
+Windows Docker Desktop used Linux Docker 29.9.3 with 12 logical CPUs and about 3.68 GiB visible to Docker. The retrieval workload seeds 20 versions with 1,500 chunks each, 32 deterministic 384-dimensional vector patterns, and dense shared keyword terms. It runs the local MiniLM encoder and actual exact SQL and turns with deterministic mock abstention. It excludes browser, edge, and upstream provider latency from the turn timings. After four warm-ups per scope, each of the six cells runs 30 sequential turns and two SQL retrievals per turn. Quantiles use nearest rank.
+
+For each concurrent cell, a different account queues three 200-page PDFs of 10,099,205 bytes each. The fixture yields 600 chunks per PDF in local extraction. The benchmark reports measurements for the entire cell and separately identifies turns that started and ended during the same active indexing job. It runs in a disposable database and records aggregate `docker stats` CPU and sampled memory by service. The benchmark client performs query encoding and chat work directly, so its resource use is separate from the API process.
+
+The original query's idle SQL p95 reached 1,015 ms at five documents and 3,413 ms at 20 documents. The initial full-scope concurrent run hit a statement timeout. The initial plan repeated keyword expansion and document/version lookups for each of 30,000 chunks and wrote temporary blocks. The query change reduced the full-scope plan's shared block hits from roughly 150,000 to 30,600 in an isolated diagnostic. The follow-up run using a single brief indexing job completed the 20-document turns but captured zero with full indexing overlap. The final workload uses three multiline near-limit PDFs to make the overlap reproducible.
+
+| Scope | Indexing load | SQL p50 / p95 (ms) | Turn p50 / p95 (ms) | Fully overlapping turns |
+|---|---|---:|---:|---:|
+| 1 document, 1,500 chunks | Idle | 94.75 / 146.75 | 163.67 / 201.19 | 0/30 |
+| 1 document, 1,500 chunks | Concurrent | 124.61 / 250.50 | 219.68 / 349.85 | 30/30 |
+| 5 documents, 7,500 chunks | Idle | 296.44 / 659.86 | 646.75 / 732.23 | 0/30 |
+| 5 documents, 7,500 chunks | Concurrent | 595.69 / 1,180.47 | 1,022.05 / 1,342.82 | 26/30 |
+| 20 documents, 30,000 chunks | Idle | 1,468.38 / 3,188.69 | 2,419.32 / 3,603.17 | 0/30 |
+| 20 documents, 30,000 chunks | Concurrent | 2,244.90 / 4,663.72 | 2,611.49 / 5,127.39 | 11/30 |
+
+All six recorded cells returned **180/180 turns without a statement timeout**. The command recorder stopped during the last cell in `virallens-g3-d1484c905941`. The missing cell was rerun with `-Mode Benchmark -FullScopeConcurrentOnly` in `virallens-g3-5d77a82ff8e1`. Of the 52 retrieval statements fully overlapping at five documents, p50 was 640.29 ms and p95 was 1,186.27 ms. Of the 22 fully overlapping at 20 documents, p50 was 2,327.13 ms and p95 was 5,032.22 ms. The 20-document overlapping turns were 4,405.46 / 6,321.72 ms at p50 / p95. The investigated SQL p95 remains above 750 ms at five documents with concurrent ingestion and at 20 documents in both conditions. The final full-scope plan materialized 30,000 candidates, wrote 389 temporary blocks, and took 2,132.85 ms in its separate post-run sample.
+
+| Service | Original run CPU p50 / p95 | Original sampled peak MiB | Full-scope recovery CPU p50 / p95 | Recovery sampled peak MiB |
+|---|---:|---:|---:|---:|
+| PostgreSQL | 115.64% / 188.08% | 219.6 | 123.06% / 195.33% | 195.2 |
+| Worker | 1.10% / 601.05% | 318.7 | 0.66% / 600.23% | 284.2 |
+| Benchmark client | 61.85% / 503.58% | 362.6 | 2.07% / 309.96% | 289.8 |
+| API | 0.09% / 6.34% | 153.9 | 0.04% / 4.17% | 134.2 |
+| Web | 0.00% / 0.00% | 57.7 | 0.00% / 0.00% | 52.87 |
+| Caddy | 0.00% / 4.43% | 20.44 | 0.00% / 2.19% | 16.74 |
+
+Docker reports 100% CPU per logical core. Resource sampling covered 115 original snapshots and 46 recovery snapshots, with one fewer client sample in each run. Windows available physical memory reached 264.67 MiB and 259.09 MiB respectively. Docker reported zero OOM events for those projects in the queried event window. These pressure-test results describe this host and dense synthetic workload.
+
+### Clean checkout and release status
+
+Clean startup passed on `8db4ff9` in project `virallens-g3-c3750724e9ec` with an isolated volume and no Groq credential. The fresh checkout ran `docker compose up --build`, reached `provider=disabled` readiness in 14.31 seconds using the Docker build cache, and returned the ViralLens homepage with HTTP 200. It removed only its temporary volume and networks. The owner inspection volume was still present after cleanup.
+
+The separate cold run `virallens-g3-16ec185e4174` reached keyless readiness after 306.48 seconds. Its PowerShell homepage probe failed on assignment to read-only `$HOME`. The corrected probe passed in the fresh checkout above. Eight host samples near the end of the cold build recorded a low of 594 MiB available and peaks of 20,932 pages read and 58,265 pages written per second. This sampling window did not cover the entire cold build.
+
+The remaining acceptance checks are the live rerun on the final query and manual screen-reader and physical mobile-keyboard verification. Full-scope latency remains a measured limitation on the verification host. G3 remains at its acceptance checkpoint.
 
 ### Reproduce the checks
 
@@ -109,7 +171,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-verif
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\g3-clean-checkout.ps1 -Port 8098
 ```
 
-Each run uses a generated Docker project, private database volume, and synthetic data. It removes its own containers, networks, and volume on exit. Clean checkout fetches committed `HEAD` from a local Git bundle into a fresh repository, copies the pinned local model assets, builds from scratch and checks keyless readiness. The existing inspection stack and its volume stay in place. Benchmark resource samples are written to the ignored `artifacts/g3/` directory. Summarize the run's actual `-stats.jsonl` path with `node tests/g3/summarize-stats.ts <path>`.
+Each run uses a generated Docker project, private database volume, and synthetic data. It removes its own containers, networks, and volume on exit. Clean checkout fetches committed `HEAD` from a local Git bundle into a fresh repository, copies the pinned local model assets, runs `docker compose up --build` and checks keyless readiness. The existing inspection stack and its volume stay in place. Benchmark resource samples are written to the ignored `artifacts/g3/` directory. Summarize the run's actual `-stats.jsonl` path with `node tests/g3/summarize-stats.ts <path>`.
 
 Run the separate live smoke only from a PowerShell process already configured with an operator-confirmed Groq Free plan. The runner verifies readiness in `groq` mode, asserts that the real provider is selected, and uses synthetic PDFs. Clear the process credentials when finished.
 
