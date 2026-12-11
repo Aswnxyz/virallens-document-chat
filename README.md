@@ -2,7 +2,7 @@
 
 ViralLens is a private, citation-first document workspace. A user registers, uploads PDFs, asks questions across a fixed set of ready documents, and verifies every supported claim against the exact page in the original file. Replacement and deletion are explicit lifecycle operations: old conversations become read-only, historical citations remain viewable, and deleting a logical document purges its versions, files, index, jobs, and scoped chats.
 
-**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. The G4 clean-reviewer rehearsal passed on commit `1919cb0`; remaining work is owner-only: license selection, demo recording, remote creation, and explicit push approval. The repository has not been pushed or deployed. The supported review path is a loopback-only Docker Compose stack in offline mock mode.
+**Release status.** Owner visual acceptance of the redesigned interface at commit `106a703` passed on December 11, 2026. G0 through G3 are closed. The G4 clean-reviewer rehearsal passed on commit `55f66b8`; remaining work is owner-only: license selection, demo recording, remote creation, and explicit push approval. The repository has not been pushed or deployed. The supported review path is a loopback-only Docker Compose stack in offline mock mode.
 
 **Demo.** Pending owner recording. The [demo recording guide](docs/demo-script.md) contains the shot list, synthetic fixtures, narration, and reset steps.
 
@@ -212,7 +212,7 @@ The table separates automated evidence from checks that remain untested. It is i
 | G3 live Groq Free-plan sample | 4/4 outcomes; 2/2 answerable retrieval; 2/2 current; 1/1 historical | [G3 release verification](#g3-release-verification) |
 | G2 lifecycle and isolation | Passed, including immediate replacement exclusion and complete deletion | [G2 migration and verification](#g2-migration-and-verification) |
 | G3 performance workload | 180/180 turns completed; latency limitation recorded | [Performance workload](#performance-workload) |
-| Fresh reviewer startup | Passed: fresh clone, copied `.env.example`, model verified, mock readiness in 17.02 s, HTTP smoke, and Chromium 1/1 | [G4 reviewer rehearsal](#g4-reviewer-rehearsal) |
+| Fresh reviewer startup | Passed: fresh clone, copied `.env.example`, model verified, mock readiness in 15.83 s, HTTP smoke, and Chromium 1/1 | [G4 reviewer rehearsal](#g4-reviewer-rehearsal) |
 | Repository secret and binary scan | Full Git history checked; no Groq key pattern, tracked `.env`, PDF, or model binary | [AI_USAGE.md](AI_USAGE.md) |
 | Manual screen-reader, zoom, and physical mobile keyboard | Untested / deferred | [Manual accessibility verification](#manual-accessibility-verification) |
 
@@ -261,7 +261,7 @@ If a public URL is mandatory after submission, treat the Oracle Free path as a s
 
 ## G4 reviewer rehearsal
 
-On December 11, 2026, the documented quickstart was executed from a fresh clone of commit `1919cb0` in isolated project `virallens-g4-review-e89f8f5c9992`. The clone was created from a local Git bundle into `tmp/`, contained no `.env` or `.models/`, and copied `.env.example` to `.env` without edits.
+On December 11, 2026, the documented quickstart was executed from a fresh clone of commit `55f66b8` in isolated project `virallens-g4-review-7a256bcbf855`. The clone was created from a local Git bundle into `tmp/`, contained no `.env` or `.models/`, and copied `.env.example` to `.env` without edits. The run used the final `corepack prepare` and `corepack pnpm` bootstrap.
 
 | Check | Observed result |
 |---|---|
@@ -269,9 +269,9 @@ On December 11, 2026, the documented quickstart was executed from a fresh clone 
 | Install | `pnpm install --frozen-lockfile` passed |
 | Model | `pnpm run g0:model` fetched and SHA-256 verified the 22,972,370-byte quantized weights |
 | Resolved Compose configuration | Loopback port `8080`, `LLM_PROVIDER=mock` |
-| Readiness | `{"status":"ready","provider":"mock"}` in **17.02 s** |
+| Readiness | `{"status":"ready","provider":"mock"}` in **15.83 s** |
 | HTTP smoke | `PASS G1 mock: signup, origin, private upload, automatic index, failure, grounded answer, replay, citation bytes and physical page, tenant isolation, logout` |
-| Chromium | **1/1** workflow passed in **18.1 s**, including citation lineage, tenant isolation, replacement history, and deletion |
+| Chromium | **1/1** workflow passed in **20.4 s**, including citation lineage, tenant isolation, replacement history, and deletion |
 | Cleanup | Its containers, networks, volume, clone, and bundle were removed; the existing `8092`, `8093`, and `8095` review stacks stayed running |
 
 The first rehearsal attempt did not reach readiness because the host shell already defined `APP_PORT=8094` and `APP_ORIGIN=http://127.0.0.1:8094`. Compose gives process environment variables precedence over `.env`, so the proxy published on 8094 while the probe used 8080. The retry cleared the documented variables in the child process and asserted the resolved port before startup. This is why the quickstart advises a clean shell. No runtime file changed after the successful rehearsal.
