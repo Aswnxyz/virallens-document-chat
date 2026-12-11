@@ -112,11 +112,17 @@ try {
       const overlapSql:number[]=[];
       const sqlOffset=sql.length;
       let overlap=0;
+      let timedOutTurns=0;
       for(let trial=0;trial<batch;trial++){
         const before=concurrent ? await activeUploads(uploads) : [];
         const turnSqlOffset=sql.length;
         const start=performance.now();
-        await app.answer(user.owner.id,chat.id,randomUUID(),question+" Sample "+trial+".");
+        try {
+          await app.answer(user.owner.id,chat.id,randomUUID(),question+" Sample "+trial+".");
+        } catch (error) {
+          if (!(error instanceof Error) || !("code" in error) || error.code!=="57014") throw error;
+          timedOutTurns++;
+        }
         wall.push(performance.now()-start);
         if(before.some(Boolean)) {
           const after=await activeUploads(uploads);
@@ -127,11 +133,12 @@ try {
           }
         }
       }
-      console.log(JSON.stringify({documents:depth,eligibleChunks:depth*rowsPerVersion,concurrent,fullyOverlappingTurns:overlap,
+      console.log(JSON.stringify({documents:depth,eligibleChunks:depth*rowsPerVersion,concurrent,fullyOverlappingTurns:overlap,timedOutTurns,
         turnMs:rank(wall),sqlMs:rank(sql.slice(sqlOffset)),rssBytes:process.memoryUsage().rss,
         overlappingTurnMs:overlap ? rank(overlapWall) : null, overlappingSqlMs:overlap ? rank(overlapSql) : null,
         endedUtc:new Date().toISOString(),
         fixtureCgroupCurrentBytes:await cgroup("memory.current")}));
+      if(timedOutTurns) process.exitCode=1;
       if(concurrent){
         assert.ok(overlap>0,"Concurrent ingestion must overlap at least one complete measured turn");
         for(const upload of uploads) {

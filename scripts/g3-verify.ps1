@@ -82,7 +82,6 @@ services:
     $dirty=@(git status --porcelain)
     if($LASTEXITCODE -ne 0 -or $dirty.Count) { throw 'Checkout verification requires a clean Git checkout.' }
     $head=git rev-parse --short HEAD
-    Invoke-Compose build --no-cache api web
     Invoke-Compose up --build -d
   } else {
     Invoke-Compose build api web
