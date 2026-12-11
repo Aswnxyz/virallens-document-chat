@@ -12,7 +12,7 @@ export function credentials(body: unknown) {
       typeof body.email !== "string" || typeof body.password !== "string") throw new HttpError(400, "INVALID_CREDENTIALS");
   const email = body.email.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      body.password.length < 12 || Buffer.byteLength(body.password) > 256) throw new HttpError(400, "INVALID_CREDENTIALS");
+      body.password.length < 8 || Buffer.byteLength(body.password) > 256) throw new HttpError(400, "INVALID_CREDENTIALS");
   return { email, password: body.password };
 }
 

@@ -59,7 +59,7 @@ Upload `artifacts/demo/orchid-demo.pdf`. The fixtures have no personal or custom
 
 ### Review the full workflow
 
-1. Register with an email such as `reviewer@example.test` and a password of at least 12 characters.
+1. Register with an email such as `reviewer@example.test` and a password of at least 8 characters.
 2. On Documents, upload the synthetic PDF and wait for the **Ready** status.
 3. Choose **Chat**, then **Start chat**, and ask: **How many specimens did the Orchid survey count?**
 4. The mock answer should include **31** and a **Page 2** citation. Open the citation to inspect the version, cited page, exact excerpt, rendered PDF, page controls, and zoom controls.

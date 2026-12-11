@@ -42,7 +42,7 @@ export function upload(file: File, progress: (value: number | null) => void, sig
 }
 
 const messages: Record<string, string> = {
-  INVALID_CREDENTIALS: "Enter a valid email and a password of at least 12 characters.",
+  INVALID_CREDENTIALS: "Enter a valid email and a password of at least 8 characters.",
   INCORRECT_LOGIN: "The email or password is incorrect.",
   EMAIL_IN_USE: "An account already uses that email. Sign in to continue.",
   INVALID_PDF: "Choose a readable PDF file.",

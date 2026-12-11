@@ -84,7 +84,7 @@ function Auth({ onSignIn }: { onSignIn: (user: Identity) => void }) {
     const passwordValue = String(fields.get("password") ?? "");
     const next: typeof fieldErrors = {};
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) next.email = "Enter a valid email address.";
-    if (passwordValue.length < 12) next.password = "Use at least 12 characters.";
+    if (passwordValue.length < 8) next.password = "Use at least 8 characters.";
     setFieldErrors(next);
     if (Object.keys(next).length) {
       requestAnimationFrame(() => (next.email ? email : password).current?.focus());
@@ -147,7 +147,7 @@ function Auth({ onSignIn }: { onSignIn: (user: Identity) => void }) {
             <label htmlFor="auth-password">Password</label>
             <div className={"input-shell" + (fieldErrors.password ? " invalid" : "")}>
               <LockKeyhole size={16} aria-hidden="true" />
-              <input ref={password} id="auth-password" name="password" type={show ? "text" : "password"} required minLength={12}
+              <input ref={password} id="auth-password" name="password" type={show ? "text" : "password"} required minLength={8}
                 autoComplete={register ? "new-password" : "current-password"}
                 aria-invalid={fieldErrors.password ? true : undefined}
                 aria-describedby={[register ? "auth-password-help" : "", fieldErrors.password ? "auth-password-error" : ""].filter(Boolean).join(" ") || undefined}
@@ -155,7 +155,7 @@ function Auth({ onSignIn }: { onSignIn: (user: Identity) => void }) {
               <button className="password-toggle" type="button" aria-label={show ? "Hide password" : "Show password"}
                 onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
             </div>
-            {register && <p className="field-hint" id="auth-password-help">Use at least 12 characters.</p>}
+            {register && <p className="field-hint" id="auth-password-help">Use at least 8 characters.</p>}
             {fieldErrors.password && <p className="field-error" id="auth-password-error">{fieldErrors.password}</p>}
           </div>
           {serverError && <p ref={alert} tabIndex={-1} className="form-alert" role="alert"><CircleAlert size={16} aria-hidden="true" />{serverError}</p>}

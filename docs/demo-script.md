@@ -17,7 +17,7 @@ Both files are written under the ignored `artifacts/` directory. They contain no
 
 3. Use a fresh browser profile at 100% zoom, 1440 by 900 or 1280 by 800, with extensions, notifications, bookmarks, and unrelated tabs hidden. Close developer tools.
 4. Rehearse once, then reset the stack with `docker compose down -v` and `docker compose up --build -d` so the recording starts empty. The reset deletes only that Compose project's local accounts, PDFs, versions, and chats.
-5. Register with a neutral address such as `demo@example.test` and a password of at least 12 characters. Do not show a real credential, `.env`, API key, terminal history, or personal file path.
+5. Register with a neutral address such as `demo@example.test` and a password of at least 8 characters. Do not show a real credential, `.env`, API key, terminal history, or personal file path.
 6. Confirm the page shows **Offline mock mode** before recording an answer.
 
 ## Narration and shot list

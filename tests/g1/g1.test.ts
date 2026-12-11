@@ -16,10 +16,13 @@ const candidate: Candidate = {
   filename: "Atlas.pdf", page: 2, cosine: 0.67, keyword: false,
 };
 
-test("G1 accepts normalized credentials and verifies salted hashes", async () => {
+test("G1 accepts normalized credentials, enforces the password boundary, and verifies salted hashes", async () => {
   const { email, password } = credentials({ email: " Person@Example.test ", password: "long synthetic password" });
   assert.equal(email, "person@example.test");
-  assert.throws(() => credentials({ email, password: "short" }), /INVALID_CREDENTIALS/);
+  assert.throws(() => credentials({ email, password: "7chars!" }), /INVALID_CREDENTIALS/);
+  assert.equal(credentials({ email, password: "8chars!!" }).password, "8chars!!");
+  assert.equal(credentials({ email, password: "long synthetic password" }).password, "long synthetic password");
+  assert.throws(() => credentials({ email, password: "x".repeat(257) }), /INVALID_CREDENTIALS/);
   const hash = await passwordHash(password);
   assert.notEqual(await passwordHash(password), hash);
   assert.equal(await passwordMatches(password, hash), true);
