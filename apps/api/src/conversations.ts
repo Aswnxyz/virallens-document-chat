@@ -16,7 +16,7 @@ const stale = `EXISTS (
 
 const turnSql = `SELECT u.turn_id AS id, u.body #>> '{}' AS question, a.body AS answer,
   coalesce((SELECT jsonb_agg(jsonb_build_object('id', s.id, 'quote',s.quote, 'claim',s.claim,
-    'version',v.number, 'filename',v.filename, 'page', ch.page) ORDER BY s.claim,s.id)
+    'version',v.number, 'filename',v.filename, 'page', ch.page, 'historical',v.state='superseded') ORDER BY s.claim,s.id)
     FROM message_citations s
     JOIN document_versions v ON (v.owner_id,v.document_id,v.id)=(s.owner_id,s.document_id,s.version_id)
     JOIN document_chunks ch ON (ch.owner_id,ch.document_id,ch.version_id,ch.id)=(s.owner_id,s.document_id,s.version_id,s.chunk_id)
@@ -24,7 +24,8 @@ const turnSql = `SELECT u.turn_id AS id, u.body #>> '{}' AS question, a.body AS 
   FROM messages u JOIN messages a ON (a.owner_id,a.conversation_id,a.turn_id)=(u.owner_id,u.conversation_id,u.turn_id)
   WHERE u.owner_id=$1 AND u.conversation_id=$2 AND u.role='user' AND a.role='assistant'`;
 
-export function conversations(pool: ReturnType<typeof database>, encoder: ReturnType<typeof createEncoder>, llm: ReturnType<typeof provider>) {
+export function conversations(pool: ReturnType<typeof database>, encoder: Pick<ReturnType<typeof createEncoder>, "tokens" | "embed">,
+  llm: Pick<ReturnType<typeof provider>, "generate">) {
   const active = new Set<string>();
   async function scope(owner: string, id: string, client: typeof pool | PoolClient = pool) {
     const { rows } = await client.query(`SELECT c.id,c.title,${stale} AS "readOnly" FROM conversations c

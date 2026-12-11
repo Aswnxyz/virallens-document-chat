@@ -1,11 +1,16 @@
 [CmdletBinding()]
 param(
   [ValidateRange(1024, 65535)][int]$Port = 8089,
-  [switch]$Live
+  [switch]$Live,
+  [switch]$Lifecycle,
+  [switch]$Adversarial
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$project = 'virallens-g1-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+if ($Live -and $Lifecycle) { throw 'Lifecycle verification uses the deterministic mock.' }
+if ($Adversarial -and -not $Live) { throw 'The adversarial smoke requires the verified live Groq Free plan.' }
+$prefix = if ($Lifecycle -or $Adversarial) { 'virallens-g2-' } else { 'virallens-g1-' }
+$project = $prefix + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $model = Join-Path $root '.models/Xenova/all-MiniLM-L6-v2/onnx/model_quantized.onnx'
 if (-not (Test-Path -LiteralPath $model -PathType Leaf)) {
   throw 'Run pnpm run g0:model from the repository to prepare the pinned model required for the build.'
@@ -53,7 +58,23 @@ try {
   Invoke-Compose --env-file $fixtureEnv --profile checks config --quiet
   $started = $true
   Invoke-Compose --env-file $fixtureEnv up --build -d proxy worker
-  Invoke-Compose --env-file $fixtureEnv --profile checks run --rm --no-deps smoke
+  if ($Adversarial) {
+    Invoke-Compose --env-file $fixtureEnv --profile checks run --rm --no-deps smoke node tests/g2/adversarial.ts
+  } else {
+    Invoke-Compose --env-file $fixtureEnv --profile checks run --rm --no-deps smoke
+  }
+  if ($Lifecycle) {
+    Invoke-Compose --env-file $fixtureEnv --profile checks run --rm --no-deps smoke node tests/g2/lifecycle.ts
+    Invoke-Compose --env-file $fixtureEnv stop worker
+    Invoke-Compose --env-file $fixtureEnv --profile checks run --rm --no-deps `
+      -e API_DATABASE_URL -e WORKER_DATABASE_URL -e MIGRATION_DATABASE_URL -e "G2_ISOLATED_PROJECT=$project" `
+      smoke node tests/g2/transactions.ts
+  }
+} catch {
+  if ($started -and ($Lifecycle -or $Adversarial)) {
+    & docker compose --project-name $project --env-file $fixtureEnv logs --tail 25 api worker migrate
+  }
+  throw
 } finally {
   try {
     if ($started) {

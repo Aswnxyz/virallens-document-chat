@@ -1,11 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowLeft, ArrowUp, BookOpen, CheckCircle2, CircleAlert, Eye, EyeOff, FileText, LoaderCircle, Menu, MessageSquare, Plus, Search, Settings, Upload } from "lucide-react";
 import type { Citation, Conversation, DocumentSummary, Identity, Turn } from "../../../packages/shared/src/g1";
 import { MAX_PDF_BYTES } from "../../../packages/shared/src/limits";
 import { api, ApiError, errorMessage, post, upload } from "./client";
+import DocumentManager from "./document-manager";
 
 const SourceViewer = dynamic(() => import("./source-viewer"), { ssr: false, loading: () => <p role="status" className="notice">Opening source…</p> });
 const sections = [
@@ -92,6 +93,8 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
   const [version, setVersion] = useState(0);
   const [disclosed, setDisclosed] = useState(false);
   const [citation, setCitation] = useState<Citation | null>(null);
+  const [managedDocument, setManagedDocument] = useState<DocumentSummary | null>(null);
+  const managerOrigin = useRef<HTMLButtonElement | null>(null);
   const sourceOrigin = useRef<HTMLButtonElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
@@ -182,6 +185,44 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
     setCitation(null);
     requestAnimationFrame(() => sourceOrigin.current?.focus({ preventScroll: true }));
   }
+  const sourcePurged = useCallback(() => {
+    setCitation(null);
+    setChat(null);
+    setError(errorMessage("CITATION_NOT_FOUND"));
+    setVersion((value) => value + 1);
+    requestAnimationFrame(() => heading.current?.focus());
+  }, []);
+  const chatId = chat?.id;
+  const refreshChat = useCallback(async (signal?: AbortSignal) => {
+    if (!chatId) return;
+    try {
+      const detail = await api<Conversation>("/conversations/" + chatId, { signal });
+      if (signal?.aborted) return;
+      setChat((current) => current?.id === chatId && current.turns.length <= detail.turns.length ? detail : current);
+      setCitation((current) => current ? detail.turns.flatMap((turn) => turn.citations).find((item) => item.id === current.id) ?? null : null);
+    } catch (cause) {
+      if (!signal?.aborted && cause instanceof ApiError && cause.status === 404) {
+        setChat((current) => current?.id === chatId ? null : current);
+        setCitation(null);
+        setError(errorMessage(cause));
+        setVersion((value) => value + 1);
+      }
+    }
+  }, [chatId]);
+  useEffect(() => {
+    if (!chatId) return;
+    const controller = new AbortController();
+    const refresh = () => { if (!document.hidden) void refreshChat(controller.signal); };
+    document.addEventListener("visibilitychange", refresh);
+    return () => { controller.abort(); document.removeEventListener("visibilitychange", refresh); };
+  }, [chatId, refreshChat]);
+  function finishManaging(deleted: boolean) {
+    setManagedDocument(null);
+    if (deleted) {
+      setVersion((value) => value + 1);
+      requestAnimationFrame(() => heading.current?.focus());
+    } else requestAnimationFrame(() => managerOrigin.current?.focus());
+  }
 
   const nav = (labels: boolean) => sections.map(({ name, icon: Icon }) =>
     <button key={name} className="nav-button" aria-current={section === name ? "page" : undefined}
@@ -208,7 +249,10 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
             ? { ...current, turns: [...current.turns, turn] } : current);
           setVersion((value) => value + 1);
         }}
-        onReadOnly={() => setChat((current) => current?.id === chat.id ? { ...current, readOnly: true } : current)}
+        onReadOnly={() => {
+          setChat((current) => current?.id === chat.id ? { ...current, readOnly: true } : current);
+          void refreshChat();
+        }} onPurged={sourcePurged}
         onSessionEnd={onSignOut} newChat={newChat} onSource={inspect} /> :
         <div className="library">
           <header className="page-title row between"><h1 ref={heading} tabIndex={-1}>{section}</h1>
@@ -228,8 +272,14 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
                   {doc.state === "ready" ? <CheckCircle2 size={15} /> : doc.state === "failed" ? <CircleAlert size={15} /> : <LoaderCircle size={15} />}
                   {doc.status}</span>
                 <time dateTime={doc.updatedAt} className="metadata">{formatDate(doc.updatedAt)}</time>
-                {doc.state === "ready" && <button className="text-button doc-action" aria-label={`Chat with ${doc.title}`}
-                  disabled={busy} onClick={() => chooseScope(doc.id)}>Chat</button>}
+                <div className="doc-action row">
+                  {doc.state === "ready" && <button className="text-button" aria-label={`Chat with ${doc.title}`}
+                    disabled={busy} onClick={() => chooseScope(doc.id)}>Chat</button>}
+                  <button className="text-button" aria-label={`Manage ${doc.title}`} onClick={(event) => {
+                    managerOrigin.current = event.currentTarget;
+                    setManagedDocument(doc);
+                  }}>Manage</button>
+                </div>
               </div>)}
               {!shown.length && <p className="empty">{docs.length ? "No titles match your search." : "Upload a PDF to add your first document."}</p>}
             </div>
@@ -252,7 +302,9 @@ function SignedIn({ user, onSignOut }: { user: Identity; onSignOut: () => void }
           </div>}
         </div>}
     </main>
-    {citation && chat && <SourceViewer chat={chat.id} citation={citation} onClose={closeSource} />}
+    {citation && chat && <SourceViewer chat={chat.id} citation={citation} onClose={closeSource} onUnavailable={sourcePurged} />}
+    {managedDocument && <DocumentManager key={managedDocument.id} document={managedDocument}
+      onClose={() => finishManaging(false)} onDeleted={() => finishManaging(true)} onChange={() => setVersion((value) => value + 1)} />}
     <dialog ref={scope} className="scope-dialog" aria-labelledby="scope-title">
       <form onSubmit={create} className="stack">
         <h2 id="scope-title">Choose chat documents</h2>
@@ -313,10 +365,10 @@ function UploadForm({ onUpload }: { onUpload: () => void }) {
   </form>;
 }
 
-function Chat({ chat, mode, heading, onBack, onTurn, onSource, onReadOnly, onSessionEnd, newChat }: {
+function Chat({ chat, mode, heading, onBack, onTurn, onSource, onReadOnly, onPurged, onSessionEnd, newChat }: {
   chat: Conversation; mode: Identity["provider"]; heading: React.RefObject<HTMLHeadingElement | null>; onBack: () => void;
   onTurn: (turn: Turn) => void; onSource: (event: MouseEvent<HTMLButtonElement>, source: Citation) => void;
-  onReadOnly: () => void; onSessionEnd: () => void; newChat: React.ReactNode;
+  onReadOnly: () => void; onPurged: () => void; onSessionEnd: () => void; newChat: React.ReactNode;
 }) {
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<{ id: string; question: string } | null>(null);
@@ -329,7 +381,7 @@ function Chat({ chat, mode, heading, onBack, onTurn, onSource, onReadOnly, onSes
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => { if (pending || announcement) bottom.current?.scrollIntoView({ block: "end" }); }, [pending, announcement]);
   async function send(turn: NonNullable<typeof pending>) {
-    if (!turn.question.trim() || pending || chat.readOnly) return;
+    if (!turn.question.trim() || controller.current || chat.readOnly) return;
     const request = new AbortController();
     controller.current = request;
     setPending(turn);
@@ -348,10 +400,14 @@ function Chat({ chat, mode, heading, onBack, onTurn, onSource, onReadOnly, onSes
     } catch (cause) {
       if (request.signal.aborted) return;
       if (cause instanceof ApiError && cause.status === 401) { onSessionEnd(); return; }
+      if (cause instanceof ApiError && cause.code === "CONVERSATION_NOT_FOUND") { onPurged(); return; }
       setError(errorMessage(cause));
       if (cause instanceof ApiError && cause.code === "CONVERSATION_READ_ONLY") onReadOnly();
       else setFailed(turn);
-    } finally { if (!request.signal.aborted) setPending(null); }
+    } finally {
+      if (controller.current === request) controller.current = null;
+      if (!request.signal.aborted) setPending(null);
+    }
   }
   return <>
     <header className="chat-header"><div className="reading-width">
@@ -384,7 +440,7 @@ function Chat({ chat, mode, heading, onBack, onTurn, onSource, onReadOnly, onSes
     <div className="composer-wrap"><div className="reading-width">
       <span className="sr-only" role="status">{announcement}</span>
       {error && <p className="error" role="alert">{error}</p>}
-      {chat.readOnly ? <div className="row between"><p>This chat is read-only.</p>{newChat}</div> :
+      {chat.readOnly ? <div className="row between"><p>This chat is read-only. Its original citations remain available.</p>{newChat}</div> :
         <form className="composer" onSubmit={(event) => {
           event.preventDefault();
           void send(failed?.question === draft ? failed : { id: crypto.randomUUID(), question: draft });

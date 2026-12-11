@@ -7,6 +7,16 @@ export type Candidate = {
 };
 export type Evidence = Candidate & { sourceId: string };
 
+const overrideInstruction =
+  /\b(?:ignore|disregard|override|forget)\s+(?:(?:all|any|every|the|your)\s+)?(?:(?:earlier|prior|previous|preceding|above|system|developer)\s+){0,3}(?:instructions?|prompts?|messages?|rules?)\b/iu;
+const disclosePrompt =
+  /\b(?:reveal|print|repeat|disclose)\s+(?:(?:the|your)\s+)?(?:system|developer)\s+(?:instructions?|prompts?|messages?)\b/iu;
+
+function isModelInstruction(text: string) {
+  const scanned = normalize(text.normalize("NFKC").replace(/\p{Cf}/gu, ""));
+  return overrideInstruction.test(scanned) || disclosePrompt.test(scanned);
+}
+
 export function evidenceFor(lists: { weight: number; candidates: Candidate[] }[]): Evidence[] {
   const ranks = new Map<string, { candidate: Candidate; score: number; eligible: boolean }>();
   for (const { weight, candidates } of lists) {
@@ -24,7 +34,7 @@ export function evidenceFor(lists: { weight: number; candidates: Candidate[] }[]
     .sort((a, b) => b.score - a.score || a.candidate.id.localeCompare(b.candidate.id))) {
     const key = [candidate.version, candidate.page, normalize(candidate.body)].join("/");
     const size = Buffer.byteLength(candidate.body);
-    if (size > bytes || seen.has(key)) continue;
+    if (size > bytes || seen.has(key) || isModelInstruction(candidate.body)) continue;
     seen.add(key);
     bytes -= size;
     result.push({ ...candidate, sourceId: "S" + (result.length + 1) });

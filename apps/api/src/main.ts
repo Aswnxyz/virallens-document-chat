@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import express, { type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import { createEncoder } from "../../../packages/server/src/encoder.ts";
 import { database, queue } from "../../../packages/server/src/runtime-db.ts";
 import { validId } from "../../../packages/shared/src/g1.ts";
@@ -90,19 +90,46 @@ api.get("/documents", async (req, res) => {
   const offset = typeof req.query.offset === "string" && /^\d{1,2}$/.test(req.query.offset) ? Number(req.query.offset) : 0;
   res.json(await library.list(res.locals.user.id, search, offset));
 });
-api.post("/documents", async (req, res) => {
-  const owner = res.locals.user.id;
-  uploadLimit(owner);
-  if (activeUploads >= 2) throw new HttpError(429, "UPLOAD_BUSY", "3");
-  activeUploads++;
-  try {
-    res.status(202).json(await library.upload(owner, await readUpload(req)));
-  } finally { activeUploads--; }
-});
+function acceptUpload(replacement: boolean): RequestHandler {
+  return async (req, res) => {
+    const owner = res.locals.user.id;
+    const id = req.params.id;
+    if (replacement && !validId(id)) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
+    uploadLimit(owner);
+    if (activeUploads >= 2) throw new HttpError(429, "UPLOAD_BUSY", "3");
+    activeUploads++;
+    try {
+      const upload = await readUpload(req, replacement);
+      const accepted = replacement && validId(id) ? await library.replace(owner, id, upload) : await library.upload(owner, upload);
+      res.status(202).json(accepted);
+    } finally { activeUploads--; }
+  };
+}
+api.post("/documents", acceptUpload(false));
+api.post("/documents/:id/versions", acceptUpload(true));
 api.get("/documents/:id", async (req, res) => {
   const [document] = validId(req.params.id) ? await library.list(res.locals.user.id, "", 0, req.params.id) : [];
   if (!document) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
   res.json(document);
+});
+api.get("/documents/:id/versions", async (req, res) => {
+  if (!validId(req.params.id)) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
+  res.json(await library.versions(res.locals.user.id, req.params.id));
+});
+api.get("/documents/:id/versions/:versionId/file", async (req, res) => {
+  if (!validId(req.params.id) || !validId(req.params.versionId)) throw new HttpError(404, "DOCUMENT_FILE_NOT_FOUND");
+  const file = await library.file(res.locals.user.id, req.params.id, req.params.versionId);
+  sendPdf(res, file.body, file.filename);
+});
+api.post("/documents/:id/versions/:versionId/retry", async (req, res) => {
+  if (!validId(req.params.id) || !validId(req.params.versionId)) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
+  uploadLimit(res.locals.user.id);
+  res.status(202).json(await library.retry(res.locals.user.id, req.params.id, req.params.versionId));
+});
+api.delete("/documents/:id", async (req, res) => {
+  if (!validId(req.params.id)) throw new HttpError(404, "DOCUMENT_NOT_FOUND");
+  await library.remove(res.locals.user.id, req.params.id);
+  res.status(204).end();
 });
 api.get("/conversations", async (_req, res) => { res.json(await chats.list(res.locals.user.id)); });
 api.post("/conversations", json, async (req, res) => {

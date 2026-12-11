@@ -2,7 +2,7 @@
 
 ViralLens is a private document intelligence workspace. The G1 slice covers registration, private PDF upload, background indexing, document-scoped chat and the original cited page. See the [approved architecture](docs/architecture.md) and [project instructions](AGENTS.md).
 
-**G0 is approved and complete.** The initial transcript proves the image build. The owner reported the database, queue and four Linux media passes from the earlier run. The targeted follow-up transcript independently proves volume persistence and resource sampling. Codex cannot access the Docker daemon in this workspace.
+**G0 is approved and complete.** The initial transcript proves the image build. The owner reported the database, queue and four Linux media passes from the earlier run. The targeted follow-up transcript independently proves volume persistence and resource sampling. Later G1 and G2 verification used the Windows host Docker Engine.
 
 ## Run G1
 
@@ -63,7 +63,32 @@ The smoke test requires provider `groq` at readiness and registration and checks
 
 **G1 closure passed on December 11, 2026.** The owner manually verified registration, upload and indexing, real Groq resume answers and follow-ups, salary abstention, claim-level citations, original-page rendering, and responsive source viewing. The owner also observed rate limiting. In isolated Docker project `virallens-g1-d9918ca4dcdb`, the automated live smoke verified a synthetic education answer with page **1** evidence, salary abstention, `429` with `Retry-After`, recovery using the same turn ID, and exactly one persisted exchange after replay. All 10 G1 unit tests, both TypeScript checks, and the staged exclusions and secret scan passed. The inspection volume was left in place.
 
-## Setup
+## G2 lifecycle inspection
+
+The document **Manage** dialog shows processing state and retained versions. Replacing a PDF excludes the previous version immediately. Existing chats retain their citations and become read-only. Historical originals are available from saved citations. Retry appears for exhausted, retryable processing failures. Deleting a document removes all retained files, index rows, jobs, and chats that included the document from live storage.
+
+Use a separate Compose project to inspect G2 while G1 is still running. With the local database credentials in the ignored `.env`, run from a PowerShell terminal with Docker access:
+
+```powershell
+$env:APP_PORT = '8092'
+$env:APP_ORIGIN = 'http://127.0.0.1:8092'
+$env:LLM_PROVIDER = 'mock'
+docker compose --env-file .env --project-name virallens-g2-inspect up --build -d
+```
+
+Open [ViralLens G2](http://127.0.0.1:8092), register, and upload a synthetic PDF. Ask a question and open the citation. Replace the PDF with a second version that changes the answer. Check the old citation in the read-only chat, start a fresh chat after the replacement is Ready, then use **Manage → Delete document**. Stop the project with `docker compose --env-file .env --project-name virallens-g2-inspect stop` to retain your inspection data.
+
+For isolated verification, run `pnpm run g2:test`, `pnpm run g1:typecheck`, and `.\scripts\g1-verify.ps1 -Lifecycle` from the repository. The Lifecycle runner uses the deterministic mock and cleans up only its own fixture volume. With operator-confirmed Groq Free access, `-Live -Adversarial` runs a single synthetic prompt-injection smoke in a separate disposable project.
+
+### G2 migration and verification
+
+Migration `002_g2.sql` adds the creation timestamp and an index for pending-version reconciliation. For existing versions it uses the previously recorded update timestamp as the creation-time estimate. It preserves the latest-version pointer, original bytes, and saved conversations. The migration runner grants the API specific lifecycle updates and deletes. Version identity and original file metadata remain immutable for runtime roles. Page counts, indexing timestamps, and index writes remain assigned to the worker.
+
+Fourteen unit and regression tests and both TypeScript checks passed. The live Groq adversarial fixture initially returned an instructed false count alongside the correct count. The API now excludes excerpts containing explicit model-control instructions from generation and eligible citations. The corrected Free-plan smoke passed in `virallens-g2-bd319d88c0dd` with the authored answer and its original-page citation. This filter covers explicit directives. Broader semantic and adversarial evaluation remains part of the release verification gate.
+
+Docker project `virallens-g2-7be8372582d8` passed the G1 regression smoke and the G2 HTTP and PostgreSQL suites. These exercised a populated-schema upgrade, version cutover, historical and cross-user access, enqueue and publication rollback, retry exhaustion and recovery, concurrent replacement, deletion during indexing and inference, and document and storage quotas. A browser check at 1280 px passed replacement, read-only history, historical PDF rendering, confirmation, and chat purge. G2 is ready for owner acceptance. G3 remains pending approval.
+
+## G0 setup
 
 Use Node 24 LTS for the target runtime and pnpm 12.21.0. The native smoke tests in this session used Node 26.13.1 on Windows x64. Docker with the Compose plugin is required for the remaining infrastructure checks.
 

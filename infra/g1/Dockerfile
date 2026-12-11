@@ -17,6 +17,7 @@ COPY packages/shared/src/ packages/shared/src/
 COPY database/migrations/ database/migrations/
 COPY tests/g0/synthetic-pdf.ts tests/g0/synthetic-pdf.ts
 COPY tests/g1/smoke.ts tests/g1/smoke.ts
+COPY tests/g2/ tests/g2/
 COPY .models/Xenova/all-MiniLM-L6-v2/ .models/Xenova/all-MiniLM-L6-v2/
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 USER node

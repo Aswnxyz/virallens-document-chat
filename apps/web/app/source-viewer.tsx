@@ -6,7 +6,9 @@ import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from "pdfjs
 import type { Citation } from "../../../packages/shared/src/g1";
 import { pdfUrl } from "./client";
 
-export default function SourceViewer({ chat, citation, onClose }: { chat: string; citation: Citation; onClose: () => void }) {
+export default function SourceViewer({ chat, citation, onClose, onUnavailable }: {
+  chat: string; citation: Citation; onClose: () => void; onUnavailable: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const [modal, setModal] = useState(false);
@@ -26,11 +28,11 @@ export default function SourceViewer({ chat, citation, onClose }: { chat: string
   const content = <>
     <header className="source-head">
       <div><h2 id="source-title">Original source</h2><p className="filename">{citation.filename}</p>
-        <p className="metadata">Version {citation.version} · Cited page {citation.page}</p></div>
+        <p className="metadata">{citation.historical ? "Historical version " : "Version "}{citation.version} · Cited page {citation.page}</p></div>
       <button ref={close} className="icon-button" onClick={onClose} aria-label="Back to chat"><X size={20} /><span className="source-back">Back to chat</span></button>
     </header>
     <div className="source-excerpt"><h3>Exact excerpt</h3><blockquote>{citation.quote}</blockquote></div>
-    <PdfPage key={citation.id} chat={chat} citation={citation} />
+    <PdfPage key={citation.id} chat={chat} citation={citation} onUnavailable={onUnavailable} />
   </>;
   return modal
     ? <dialog ref={dialog} className="source-modal" aria-labelledby="source-title"
@@ -39,7 +41,7 @@ export default function SourceViewer({ chat, citation, onClose }: { chat: string
         onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>{content}</aside>;
 }
 
-function PdfPage({ chat, citation }: { chat: string; citation: Citation }) {
+function PdfPage({ chat, citation, onUnavailable }: { chat: string; citation: Citation; onUnavailable: () => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -65,7 +67,7 @@ function PdfPage({ chat, citation }: { chat: string; citation: Citation }) {
         import("pdfjs-dist"),
         fetch(pdfUrl(chat, citation.id), { signal: controller.signal }),
       ]);
-      if (response.status === 404) { setError("This source is no longer available."); return; }
+      if (response.status === 404) { if (!controller.signal.aborted) onUnavailable(); return; }
       if (!response.ok) throw new Error();
       const bytes = await response.arrayBuffer();
       if (controller.signal.aborted) return;
@@ -76,7 +78,7 @@ function PdfPage({ chat, citation }: { chat: string; citation: Citation }) {
     }
     void load().catch(() => { if (!controller.signal.aborted) setError("The original PDF could not be opened."); });
     return () => { controller.abort(); void job?.destroy().catch(() => {}); };
-  }, [chat, citation.id, retry]);
+  }, [chat, citation.id, retry, onUnavailable]);
 
   useEffect(() => {
     if (!doc || !width || !canvas.current) return;

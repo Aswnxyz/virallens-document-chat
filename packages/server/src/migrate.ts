@@ -59,9 +59,11 @@ try {
   await transaction(pool, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(7409293)");
     await client.query("CREATE SCHEMA IF NOT EXISTS lens; CREATE TABLE IF NOT EXISTS lens.migrations (id integer PRIMARY KEY)");
-    if (!(await client.query("SELECT 1 FROM lens.migrations WHERE id=1")).rowCount) {
-      await client.query(await readFile(new URL("../../../database/migrations/001_g1.sql", import.meta.url), "utf8"));
-      await client.query("INSERT INTO lens.migrations VALUES (1)");
+    const migrations = [[1, "001_g1.sql"], [2, "002_g2.sql"]] as const;
+    for (const [id, file] of migrations) {
+      if ((await client.query("SELECT 1 FROM lens.migrations WHERE id=$1", [id])).rowCount) continue;
+      await client.query(await readFile(new URL(`../../../database/migrations/${file}`, import.meta.url), "utf8"));
+      await client.query("INSERT INTO lens.migrations VALUES ($1)", [id]);
     }
   });
   await boss.start();
@@ -79,15 +81,18 @@ try {
     await client.query(`
       GRANT USAGE ON SCHEMA lens, pgboss TO lens_api, lens_worker;
       GRANT SELECT, INSERT ON users, documents, document_versions, document_files, conversation_documents, messages, message_citations TO lens_api;
+      GRANT UPDATE (latest_id), DELETE ON documents TO lens_api;
+      GRANT UPDATE (state, job_id, phase, attempt, error_code, updated_at) ON document_versions TO lens_api;
       GRANT SELECT, INSERT, DELETE ON sessions TO lens_api;
       GRANT SELECT, INSERT, DELETE ON provider_dispatches TO lens_api;
-      GRANT SELECT, INSERT, UPDATE ON conversations TO lens_api;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON conversations TO lens_api;
       GRANT SELECT ON document_chunks TO lens_api;
       GRANT SELECT ON documents, document_versions, document_files TO lens_worker;
       GRANT UPDATE (phase, attempt, state, page_count, textless_count, error_code, updated_at, indexed_at) ON document_versions TO lens_worker;
       GRANT INSERT ON document_pages, document_chunks TO lens_worker;
       GRANT SELECT ON ALL TABLES IN SCHEMA pgboss TO lens_api, lens_worker;
-      GRANT INSERT ON pgboss.job, pgboss.job_common TO lens_api;
+      GRANT INSERT, DELETE ON pgboss.job, pgboss.job_common TO lens_api;
+      GRANT UPDATE (retained_count, total_count) ON pgboss.queue TO lens_api;
       GRANT INSERT, UPDATE, DELETE ON pgboss.job, pgboss.job_common, pgboss.job_dependency, pgboss.instance,
         pgboss.warning, pgboss.queue_stats TO lens_worker;
       GRANT UPDATE (monitor_claim_on, deferred_count, blocked_count, queued_count, ready_count,

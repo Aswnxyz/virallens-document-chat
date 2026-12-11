@@ -3,6 +3,7 @@ export class ApiError extends Error {
 }
 const base = "/api/v1";
 export const pdfUrl = (chat: string, citation: string) => `${base}/conversations/${chat}/citations/${citation}/file`;
+export const documentFileUrl = (document: string, version: string) => `${base}/documents/${document}/versions/${version}/file`;
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response;
@@ -20,18 +21,20 @@ export function post<T>(path: string, data?: unknown) {
   return api<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data ?? {}) });
 }
 
-export function upload(file: File, progress: (value: number | null) => void, signal: AbortSignal) {
+export function upload(file: File, progress: (value: number | null) => void, signal: AbortSignal,
+  replacement?: { documentId: string; expectedLatestVersionId: string }) {
   return new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", base + "/documents");
+    request.open("POST", replacement ? `${base}/documents/${replacement.documentId}/versions` : base + "/documents");
     request.responseType = "json";
     request.timeout = 35_000;
     request.upload.onprogress = (event) => progress(event.lengthComputable ? 100 * event.loaded / event.total : null);
     request.upload.onload = () => progress(100);
     request.onload = () => request.status === 202 ? resolve() :
-      reject(new ApiError(request.response?.code ?? "NETWORK", request.status));
+      reject(new ApiError(request.response?.code ?? "NETWORK", request.status, request.getResponseHeader("Retry-After")));
     request.onerror = request.ontimeout = request.onabort = () => reject(new ApiError("NETWORK", 0));
     const form = new FormData();
+    if (replacement) form.set("expectedLatestVersionId", replacement.expectedLatestVersionId);
     form.set("pdf", file);
     signal.addEventListener("abort", () => request.abort(), { once: true });
     request.send(form);
@@ -53,6 +56,12 @@ const messages: Record<string, string> = {
   INDEX_FAILED: "Processing failed. Try uploading a readable copy.",
   STORAGE_QUOTA_EXCEEDED: "This upload would exceed the account’s 100 MiB storage limit.",
   DOCUMENT_LIMIT: "Your workspace has reached its 20-document limit.",
+  VERSION_LIMIT_REACHED: "This document already has five retained versions.",
+  STALE_DOCUMENT_VERSION: "The current version changed. Review version history before trying again.",
+  RETRY_UNAVAILABLE: "This version cannot be retried. Upload a replacement PDF to try again.",
+  DOCUMENT_NOT_FOUND: "This document is no longer available.",
+  CONVERSATION_NOT_FOUND: "This chat is no longer available.",
+  CITATION_NOT_FOUND: "This source is no longer available.",
   SCOPE_UNAVAILABLE: "Select documents that are ready to use.",
   QUESTION_WORDPIECE_LIMIT: "Shorten your question and try again.",
   PROVIDER_DISABLED: "Live answers are unavailable. The operator must verify the Groq Free plan and configure access.",

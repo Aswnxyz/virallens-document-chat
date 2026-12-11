@@ -1,5 +1,6 @@
 import pg from "pg";
 import { PgBoss, type Db } from "pg-boss";
+export type { Db } from "pg-boss";
 
 export const INDEX_QUEUE = "index_pdf";
 

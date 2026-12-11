@@ -35,6 +35,8 @@
 !tests/g0/synthetic-pdf.ts
 !tests/g1/
 !tests/g1/smoke.ts
+!tests/g2/
+!tests/g2/*.ts
 !infra/
 !infra/g1/
 !infra/g1/Dockerfile

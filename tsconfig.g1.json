@@ -8,7 +8,7 @@
   "include": [
     "apps/api/src/**/*.ts", "apps/worker/src/**/*.ts",
     "packages/server/src/encoder.ts", "packages/server/src/migrate.ts",
-    "packages/shared/src/**/*.ts", "tests/g1/**/*.ts"
+    "packages/shared/src/**/*.ts", "tests/g1/**/*.ts", "tests/g2/**/*.ts"
   ],
   "exclude": ["apps/worker/src/g0-pdf.ts"]
 }
